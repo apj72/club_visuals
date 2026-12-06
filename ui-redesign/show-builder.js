@@ -301,6 +301,9 @@
       field('Playback', select(s.loopMode ?? 1, [['0', 'Once · hold last frame'], ['1', 'Loop'], ['2', 'Bounce']], value => update('loopMode', Number(value)))));
     for (const [key, label, min, max, fallback] of [['speed', 'Video speed', .25, 4, 1], ['zoom', 'Zoom', .25, 4, 1], ['panX', 'Pan X', -1, 1, 0], ['panY', 'Pan Y', -1, 1, 0]]) grid.append(field(label, input(s[key] ?? fallback, value => update(key, value), 'number', {min, max, step: .05})));
     form.append(grid, el('p', 'sb-muted', 'Give steps the same slot name to reuse the same chosen video within this brick. Each step is a new clip and starts its video again. Use a timed layout change below to change the composition without restarting.'));
+    const colourDetails=el('details','colour-details');colourDetails.append(el('summary','','Colour palette for this step'));
+    const colourEditor=new window.ClubColourUI.ColourEditor(colourDetails,'sbStepColour',(grade)=>{s.colourGrade=C.clone(grade);changed(false);});
+    colourEditor.setValue(s.colourGrade);colourEditor.undo.parentElement.hidden=true;form.append(colourDetails);
     const layouts = panel('Timed layout changes', 'Changes happen instantly on the same running video. Smooth animated tile motion is not available in this version.');
     (s.layoutCues || []).forEach((cue, i) => {
       layouts.append(row(field('At · seconds', input(cue.at, value => { cue.at = value; changed(); }, 'number', {min: .1, max: s.seconds, step: .1})), field('Layout', select(cue.view, Object.entries(viewNames), value => { cue.view = value; changed(); })), field('Pattern', input(cue.preset, value => { cue.preset = value; changed(); }, 'number', {min: 1, max: 32})), button('Remove', () => { s.layoutCues.splice(i, 1); changed(); })));
@@ -312,7 +315,7 @@
       if (['logo', 'text', 'dj'].includes(effect.effect)) {
         const motion = el('details'); motion.append(el('summary', '', 'Object appearance, reflections and choreography'));
         window.LogoMotionControls?.mount(motion, {settings: effect,showAppearance:true,showReflection:true,showText:false,showPreview:true,
-          getPreviewCue:()=>({...effect,...(effect.effect==='dj'?{effect:'text',text:profile().branding.text||profile().name}:{})}),
+          getPreviewColour:()=>ColourSettings.at({colourGrade:s.colourGrade,colourCues:s.colourCues},effect.at),getPreviewCue:()=>({...effect,...(effect.effect==='dj'?{effect:'text',text:profile().branding.text||profile().name}:{})}),
           onChange: patch => { Object.assign(effect, patch); changed(false); }});
         fx.append(motion);
       } else {
@@ -321,7 +324,7 @@
         }));
         if (effect.logoLayer) {
           const motion = el('details'); motion.append(el('summary','','Logo overlay appearance, reflections and motion'));
-          window.LogoMotionControls?.mount(motion,{settings:effect.logoLayer,showAppearance:true,showReflection:true,showPreview:true,getPreviewCue:()=>effect,onChange:patch=>{Object.assign(effect.logoLayer,patch);changed(false);}}); fx.append(motion);
+          window.LogoMotionControls?.mount(motion,{settings:effect.logoLayer,showAppearance:true,showReflection:true,showPreview:true,getPreviewCue:()=>effect,getPreviewColour:()=>ColourSettings.at({colourGrade:s.colourGrade,colourCues:s.colourCues},effect.at),onChange:patch=>{Object.assign(effect.logoLayer,patch);changed(false);}}); fx.append(motion);
         }
       }
 
@@ -509,6 +512,7 @@
       if (C.views.indexOf(look.view) !== viewMode) setViewModeTo(Math.max(0, C.views.indexOf(look.view)));
       if (look.preset !== configIdx + 1) setConfig(look.preset || 1);
       applyZoomPan(look.zoom ?? 1, look.panX ?? 0, look.panY ?? 0);
+      setColourGrade(look.colourGrade,{time:position.local,playing:review.playing});
       setPlaybackSpeed(candidate.speed ?? 1);
       if (review.playing && candidate.duration.value !== oldDuration) {
         clearTimeout(plTimer); plTimer = setTimeout(onEntryComplete, Math.max(0, candidate.duration.value - position.local) * 1000);
@@ -587,7 +591,8 @@
     const index = position.index, e = workingEntry(index), section = result.generation.sections.find(s => index >= s.entryStart && index < s.entryStart + s.entryCount);
     const source = result.generation.bricks?.find(b => b.id === e.build?.brickId);
     const activeCue = [...e.layoutCues || []].sort((a, b) => a.at - b.at).filter(c => c.at <= position.local).at(-1);
-    const key = `${position.index}:${activeCue?.at ?? 'initial'}`;
+    const activeColour=[...e.colourCues || []].filter(c=>c.at<=position.local).sort((a,b)=>a.at-b.at).at(-1);
+    const key = `${position.index}:${activeCue?.at ?? 'initial'}:${activeColour?.at ?? 'initial'}`;
     if (nodes.inspectorKey === key) return;
     nodes.inspectorKey = key;
     window.dispatchEvent(new CustomEvent('club-show-seek'));
@@ -634,6 +639,7 @@
     slider('length', 'Clip length · seconds', e.duration.value, Math.min(1, e.duration.value), Math.min(86400, Math.max(120, Math.ceil(e.duration.value * 2))), .1, (entry, value) => {
       entry.duration.value = value;
       entry.layoutCues = (entry.layoutCues || []).filter(c => c.at < value);
+      entry.colourCues = (entry.colourCues || []).filter(c => c.at < value);
       entry.cues = (entry.cues || []).filter(c => c.at <= value);
       if (entry.cues.at(-1)?.effect !== 'off') entry.cues.push({at: value, effect: 'off'});
       if (entry.transition?.duration > value) { entry.transition.duration = value; if (value < .15) entry.transition.type = 'cut'; }
@@ -646,6 +652,17 @@
     slider('transitionDuration', 'Transition length', Math.min(transition.duration, e.duration.value), Math.min(.15, e.duration.value), Math.min(10, e.duration.value), .05, (entry, value) => { entry.transition = {...normaliseTransition(entry.transition), duration: value}; }, value => `${value.toFixed(2)}s`);
     grid.append(field('Transition pace', select(transition.pace, Object.entries(TRANSITION_PACE_NAMES), value => stageReview(index, entry => { entry.transition = {...normaliseTransition(entry.transition), pace: value}; }))));
     nodes.inspector.append(grid, el('p', 'sb-muted', activeCue ? `Layout edits update the timed change at ${reviewClock(activeCue.at)} inside this clip. Earlier layout settings stay intact.` : 'Layout edits update this clip’s initial look. Add a timed change to start a different look at the playhead.'));
+    const colourDetails=el('details','colour-details');colourDetails.append(el('summary','','Colour palette at playhead'));
+    const colourEditor=new window.ClubColourUI.ColourEditor(colourDetails,'sbReviewColour',grade=>stageReview(index,entry=>{
+      const local=review.time-position.start,cue=[...entry.colourCues || []].filter(c=>c.at<=local).sort((a,b)=>a.at-b.at).at(-1);
+      if(cue)cue.grade=C.clone(grade);else entry.colourGrade=C.clone(grade);
+    },true));colourEditor.setValue(look.colourGrade);colourEditor.undo.parentElement.hidden=true;
+    colourDetails.append(button('New colour change here',()=>stageReview(index,entry=>{
+      const at=Math.round((review.time-position.start)*1000)/1000;
+      if(at<=0||at>=entry.duration.value||(entry.colourCues || []).some(c=>Math.abs(c.at-at)<.001))throw new Error('Choose a unique point inside the clip.');
+      (entry.colourCues ||= []).push({at,grade:ColourSettings.at(entry,at)});entry.colourCues.sort((a,b)=>a.at-b.at);
+    })));
+    if(activeColour)colourDetails.append(button('Remove this colour change',()=>stageReview(index,entry=>{entry.colourCues=(entry.colourCues || []).filter(c=>c.at!==activeColour.at);})));nodes.inspector.append(colourDetails);
     const addChange = button('New layout change here', () => stageReview(index, entry => {
       const local = review.time - position.start;
       if (local <= 0 || local >= entry.duration.value) throw new Error('Move inside the clip to add a layout change.');

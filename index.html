@@ -260,6 +260,17 @@
   .status.error { color: #e94560; }
   .status.success { color: #4ecca3; }
 
+  .bulk-instagram-download { border-top: 1px solid #333; padding-top: 12px; margin-top: 12px; }
+  .bulk-instagram-download label { display: block; margin-bottom: 7px; color: #b6c9d2; font-size: .82rem; }
+  .bulk-instagram-download textarea { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; border: 1px solid #3b4d59; border-radius: 7px; background: #101a2b; color: #eef5f7; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .bulk-instagram-actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  .bulk-instagram-actions span { color: #b6c9d2; font-size: .78rem; }
+  #bulkInstagramResults { max-height: 220px; overflow: auto; padding-left: 25px; margin-top: 8px; font-size: .75rem; color: #b6c9d2; }
+  #bulkInstagramResults li { padding: 3px 0; overflow-wrap: anywhere; }
+  #bulkInstagramResults li[data-state=done] { color: #76e5ca; }
+  #bulkInstagramResults li[data-state=error] { color: #ff9d9d; }
+  #bulkInstagramResults li[data-state=skipped], #bulkInstagramResults li[data-state=pending] { color: #d8c58c; }
+
   .player-section {
     display: none;
     margin-top: 20px;
@@ -297,6 +308,8 @@
     pointer-events: none;
   }
   .vfx-active #vfxCanvas { display: block; }
+  #cutoutOverlayCanvas { display:none;position:absolute;inset:0;z-index:9;width:100%;height:100%;pointer-events:none; }
+  .cutout-overlay-active #cutoutOverlayCanvas { display:block; }
   .reflection-only .caption-overlay, .logo-render-preview .caption-overlay { visibility: hidden; }
   .capture-fields .capture-check {display:flex;align-items:center;gap:8px;grid-column:1/-1}
   .capture-fields .capture-check input {width:auto}
@@ -413,71 +426,92 @@
   }
   .video-wrap.octo .video-stage .video-clone { display: block; }
 
-  /* Fullscreen — single */
+  /* The main preview is a scaled-down copy of the actual display frame. */
+  .video-wrap.screen-matched-preview .video-stage { margin-inline: auto; }
+  .video-wrap.screen-matched-preview .video-stage video,
+  .video-wrap.screen-matched-preview .video-stage canvas { height: 100%; }
+  .video-wrap.screen-matched-preview.dual .video-stage video,
+  .video-wrap.screen-matched-preview.dual .video-stage .video-clone { width: 50%; height: 100%; }
+  .video-wrap.screen-matched-preview.triple .video-stage video,
+  .video-wrap.screen-matched-preview.triple .video-stage .video-clone { width: 33.333%; height: 100%; }
+  .video-wrap.screen-matched-preview.quad .video-stage video,
+  .video-wrap.screen-matched-preview.quad .video-stage .video-clone,
+  .video-wrap.screen-matched-preview.octo .video-stage video,
+  .video-wrap.screen-matched-preview.octo .video-stage .video-clone,
+  .video-wrap.screen-matched-preview.six .video-stage video,
+  .video-wrap.screen-matched-preview.six .video-stage .video-clone { width: 100%; height: 100%; min-height: 0; }
+
+  /* Fullscreen is the master output frame; the in-app preview uses this same ratio. */
+  .video-wrap:fullscreen,
+  #videoWrap.preview-fullscreen {
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    display: block;
+    background: #000;
+  }
+  .video-wrap:fullscreen .video-stage,
+  #videoWrap.preview-fullscreen .video-stage {
+    width: var(--preview-stage-width);
+    height: var(--preview-stage-height);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    flex: none;
+    min-height: 0;
+    overflow: hidden;
+  }
   .video-wrap:fullscreen .video-stage video,
   .video-wrap:fullscreen .video-stage .video-clone,
-  .video-wrap:fullscreen .video-stage #bounceOverlay {
-    max-height: 100vh;
-    height: 100vh;
-    object-fit: contain;
+  .video-wrap:fullscreen .video-stage #bounceOverlay,
+  #videoWrap.preview-fullscreen .video-stage video,
+  #videoWrap.preview-fullscreen .video-stage .video-clone,
+  #videoWrap.preview-fullscreen .video-stage #bounceOverlay {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
   }
-
-  /* Fullscreen — dual */
-  .video-wrap.dual:fullscreen .video-stage {
-    height: 100vh;
-  }
-  .video-wrap.dual:fullscreen .video-stage video,
-  .video-wrap.dual:fullscreen .video-stage .video-clone {
-    height: 100vh;
-    max-height: 100vh;
-    object-fit: cover;
-    object-position: center center;
-  }
-
-  /* Fullscreen — triple */
-  .video-wrap.triple:fullscreen .video-stage {
-    height: 100vh;
-  }
-  .video-wrap.triple:fullscreen .video-stage video,
-  .video-wrap.triple:fullscreen .video-stage .video-clone {
-    height: 100vh;
-    max-height: 100vh;
-    object-fit: cover;
-    object-position: center center;
-  }
-
-  /* Fullscreen — quad */
-  .video-wrap.quad:fullscreen .video-stage {
-    height: 100vh;
-  }
-  .video-wrap.quad:fullscreen .video-stage video,
-  .video-wrap.quad:fullscreen .video-stage .video-clone {
-    height: 50vh;
-    max-height: 50vh;
-    min-width: 0;
-    object-fit: cover;
-    object-position: center center;
-  }
-
-  /* Fullscreen — octo */
-  .video-wrap.octo:fullscreen .video-stage {
-    height: 100vh;
-  }
-  .video-wrap.octo:fullscreen .video-stage video,
-  .video-wrap.octo:fullscreen .video-stage .video-clone {
-    height: 50vh;
-    max-height: 50vh;
-    min-width: 0;
-    object-fit: cover;
-    object-position: center center;
-  }
+  .video-wrap:fullscreen.dual .video-stage,
+  #videoWrap.preview-fullscreen.dual .video-stage { display: flex; }
+  .video-wrap:fullscreen.triple .video-stage,
+  #videoWrap.preview-fullscreen.triple .video-stage { display: flex; }
+  .video-wrap:fullscreen.dual .video-stage video,
+  .video-wrap:fullscreen.dual .video-stage .video-clone,
+  #videoWrap.preview-fullscreen.dual .video-stage video,
+  #videoWrap.preview-fullscreen.dual .video-stage .video-clone { width: 50%; object-fit: cover; }
+  .video-wrap:fullscreen.triple .video-stage video,
+  .video-wrap:fullscreen.triple .video-stage .video-clone,
+  #videoWrap.preview-fullscreen.triple .video-stage video,
+  #videoWrap.preview-fullscreen.triple .video-stage .video-clone { width: 33.333%; object-fit: cover; }
+  .video-wrap:fullscreen.quad .video-stage,
+  #videoWrap.preview-fullscreen.quad .video-stage { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
+  .video-wrap:fullscreen.octo .video-stage,
+  #videoWrap.preview-fullscreen.octo .video-stage { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
+  .video-wrap:fullscreen.six .video-stage,
+  #videoWrap.preview-fullscreen.six .video-stage { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
+  .video-wrap:fullscreen.quad .video-stage video,
+  .video-wrap:fullscreen.quad .video-stage .video-clone,
+  .video-wrap:fullscreen.octo .video-stage video,
+  .video-wrap:fullscreen.octo .video-stage .video-clone,
+  .video-wrap:fullscreen.six .video-stage video,
+  .video-wrap:fullscreen.six .video-stage .video-clone,
+  #videoWrap.preview-fullscreen.quad .video-stage video,
+  #videoWrap.preview-fullscreen.quad .video-stage .video-clone,
+  #videoWrap.preview-fullscreen.octo .video-stage video,
+  #videoWrap.preview-fullscreen.octo .video-stage .video-clone,
+  #videoWrap.preview-fullscreen.six .video-stage video,
+  #videoWrap.preview-fullscreen.six .video-stage .video-clone { width: 100%; height: 100%; min-width: 0; object-fit: cover; }
+  .video-wrap:fullscreen #controls,
+  #videoWrap.preview-fullscreen #controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; }
+  .video-wrap:fullscreen .progress-bar,
+  #videoWrap.preview-fullscreen .progress-bar { display: none; }
 
   /* A viewport-sized preview also works when the browser denies native fullscreen. */
-  #videoWrap.preview-fullscreen {position:fixed!important;inset:0!important;left:0!important;top:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;transform:none!important;margin:0!important;border-radius:0;z-index:10000;display:flex;flex-direction:column;background:#000}
-  #videoWrap.preview-fullscreen .video-stage {width:100%;height:100%;flex:1;min-height:0;overflow:hidden}
-  #videoWrap.preview-fullscreen .video-stage>video,#videoWrap.preview-fullscreen .video-stage>.video-clone,#videoWrap.preview-fullscreen #bounceOverlay {height:100%;min-height:0;max-height:100%;object-fit:contain}
-  #videoWrap.preview-fullscreen.quad .video-stage>.video-clone,#videoWrap.preview-fullscreen.octo .video-stage>.video-clone {height:50%;object-fit:cover}
-  #videoWrap.preview-fullscreen.dual .video-stage>.video-clone,#videoWrap.preview-fullscreen.triple .video-stage>.video-clone {object-fit:cover}
+  #videoWrap.preview-fullscreen {position:fixed!important;inset:0!important;left:0!important;top:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;transform:none!important;margin:0!important;border-radius:0;z-index:10000;display:block;background:#000}
+  #videoWrap.preview-fullscreen .video-stage {width:var(--preview-stage-width);height:var(--preview-stage-height);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex:none;min-height:0;overflow:hidden}
+  #videoWrap.preview-fullscreen .video-stage>video,#videoWrap.preview-fullscreen .video-stage>.video-clone,#videoWrap.preview-fullscreen #bounceOverlay {width:100%;height:100%;min-height:0;max-height:100%;object-fit:contain}
   #videoWrap.preview-fullscreen #vfxCanvas,#videoWrap.preview-fullscreen #logoRenderPreview,#videoWrap.preview-fullscreen .timeline-preview-overlay {position:absolute;inset:0;width:100%;height:100%;max-height:none}
   #videoWrap.preview-fullscreen #logoRenderPreview {object-fit:contain}
   #videoWrap.preview-fullscreen #controls {position:absolute;bottom:0;left:0;right:0;z-index:30;margin:0;background:linear-gradient(transparent,rgba(0,0,0,.8));padding:12px 16px}
@@ -695,6 +729,12 @@
     -webkit-box-orient: vertical;
     word-break: break-word;
   }
+  .library-file-details { flex: 1; min-width: 0; width: 100%; padding-bottom: 28px; }
+  .library-file-path { display: block; margin: 6px 0; font-size: 0.65rem; line-height: 1.45; color: #a6b8ad; overflow-wrap: anywhere; user-select: text; cursor: text; }
+  .library-file-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+  .library-file-actions button { font: inherit; font-size: 0.68rem; padding: 5px 7px; border: 1px solid #536d58; border-radius: 5px; background: #1b3026; color: #d4eedb; cursor: pointer; }
+  .library-file-actions button:disabled { opacity: .5; cursor: default; }
+  .library-file-status { font-size: 0.68rem; color: #b8cbd8; overflow-wrap: anywhere; }
 
   /* --- Tabs --- */
   .tab-bar { display: flex; gap: 0; margin-bottom: 12px; position: sticky; top: 0; z-index: 10; background: #1a1a2e; padding-top: 4px; }
@@ -707,6 +747,8 @@
   .tab:last-child { border-radius: 0 6px 6px 0; }
   .tab:not(:first-child):not(:last-child) { border-radius: 0; }
   .tab.active { color: #4ecca3; border-color: #4ecca3; background: #1a2744; }
+  .tab.cutout-link { display: block; color: #c1f2df; text-decoration: none; }
+  .tab.cutout-link:hover { color: #4ecca3; }
   .tab-content { display: none; }
   .tab-content.active { display: block; }
 
@@ -1059,8 +1101,8 @@
   .video-wrap.six .video-stage {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));}
   .video-wrap.six .video-stage video,.video-wrap.six .video-stage .video-clone {width:100%;height:30vh;min-width:0;object-fit:cover;}
   .video-wrap.six .video-stage .video-clone {display:block;}
-  .video-wrap.six:fullscreen .video-stage {width:100vw;height:100vh;}
-  .video-wrap.six:fullscreen .video-stage>.video-clone {width:100%;height:50vh;}
+  .video-wrap.six:fullscreen .video-stage {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));}
+  .video-wrap.six:fullscreen .video-stage>.video-clone {width:100%;height:100%;max-height:100%;}
   #videoWrap.preview-fullscreen.six .video-stage>.video-clone {height:100%;min-height:0;object-fit:cover;}
   .video-wrap.zoomed-out .video-stage > .video-clone { display: block; }
   .video-stage { background: #000; }
@@ -1099,6 +1141,12 @@
   </div>
 
   <div class="status" id="status"></div>
+  <section class="bulk-instagram-download" aria-label="Bulk Instagram download">
+    <label for="bulkInstagramUrls">Download a list · paste one Instagram link per line</label>
+    <textarea id="bulkInstagramUrls" rows="6" placeholder="https://www.instagram.com/reel/…&#10;https://www.instagram.com/p/…" spellcheck="false"></textarea>
+    <div class="bulk-instagram-actions"><button type="button" class="btn-download" id="bulkInstagramDownload">Download list</button><span id="bulkInstagramStatus" role="status" aria-live="polite"></span></div>
+    <ol id="bulkInstagramResults" aria-label="Download results"></ol>
+  </section>
 </div>
 
 <section class="auto-perform-panel" aria-label="Automatic music performance">
@@ -1124,6 +1172,7 @@
         <div class="video-stage" id="videoStage">
           <video id="video" playsinline muted preload="metadata"></video>
           <canvas id="vfxCanvas" aria-label="Live VFX output"></canvas>
+          <canvas id="cutoutOverlayCanvas" aria-label="Transparent cutout overlay"></canvas>
           <div class="capture-box" id="captureBox" aria-label="Instagram capture area">
             <span class="capture-box-label" id="captureBoxLabel">4:5</span>
             <span class="capture-box-handle" id="captureBoxHandle" aria-label="Resize capture area"></span>
@@ -1143,6 +1192,10 @@
               <button class="popup-opt" data-mode="1" onclick="setLoopMode(1)">Loop</button>
               <button class="popup-opt" data-mode="2" onclick="setLoopMode(2)">Bounce</button>
             </div>
+          </span>
+          <span class="popup-wrap" title="Play a prepared transparent cutout over the current video. Its layout is independent of the base video layout.">
+            <select id="cutoutOverlaySelect" class="btn-ctrl" aria-label="Cutout overlay"><option value="">Cutout overlay: Off</option></select>
+            <select id="cutoutOverlayLayout" class="btn-ctrl" aria-label="Cutout overlay layout" title="Choose how the subject is tiled over the current video"><option value="single">Single</option><option value="dual">Dual</option><option value="triple">3×</option><option value="quad">4×</option><option value="six">6×</option><option value="octo">8×</option></select>
           </span>
           <span class="transition-control" aria-label="Transition for manually selected videos">
             <label for="manualTransitionType">Transition</label>
@@ -1322,7 +1375,7 @@
     </div>
     <section class="playlist-timeline-workspace" id="playlistTimelineWorkspace" aria-label="Playlist timeline editor">
       <div class="timeline-toolbar"><h3>Playlist timeline</h3><button type="button" id="timelineAddCurrent" title="Insert the current player video and look at the nearest clip boundary" disabled>+ Add current view</button><button type="button" id="timelineBack" aria-label="Move playhead back one second">−1s</button><output id="timelineTimecode">0:00 / 0:00</output><button type="button" id="timelineForward" aria-label="Move playhead forward one second">+1s</button><label for="playlistPreviewAspect">Preview frame</label><select id="playlistPreviewAspect" aria-label="Playlist preview aspect ratio"><option value="screen">This screen</option><option value="16:9">16:9 · widescreen</option><option value="16:10">16:10 · projector</option><option value="3:2">3:2 · laptop</option><option value="4:3">4:3 · classic</option><option value="1:1">1:1 · square</option><option value="9:16">9:16 · portrait</option></select><label>Scale <input id="timelineZoom" type="range" min="5" max="24" value="10" aria-label="Timeline scale"></label></div>
-      <div class="timeline-legend"><span>Layout / framing changes</span><span>VFX / logo / text cues</span><span>Click a block to edit it; click the ruler to choose a new change time.</span></div>
+      <div class="timeline-legend"><span>Layout / framing changes</span><span>VFX / logo / text cues</span><span>Colour palettes</span><span>Click a block to edit it; click the ruler to choose a new change time.</span></div>
       <div class="timeline-scroll" id="timelineScroll"><div class="timeline-content" id="timelineContent"><div class="timeline-ruler" id="timelineRuler"></div><div class="timeline-track" id="timelineTrack"></div></div></div>
       <div class="timeline-status" id="timelineStatus" role="status">Drag videos from the library onto the timeline, then scrub to preview.</div>
     </section>
@@ -1333,10 +1386,11 @@
       <button class="tab active" onclick="switchTab('library')">Library</button>
       <button class="tab" onclick="switchTab('playlist')">Playlist</button>
       <button class="tab" onclick="switchTab('settings')">Settings</button>
+      <a class="tab cutout-link" href="/cutouts" title="Open Cutout Studio to select a subject, create a reusable mask and prepare a background mix.">Cutout</a>
     </div>
     <div class="tab-content active" id="libraryTab">
       <div class="library" id="librarySection" style="display:none">
-        <p class="library-order-hint">Drag videos to change their order. Use arrow keys on the drag handle for precise moves. Select a video to show its + Playlist button.</p>
+        <p class="library-order-hint">Double-click a video to play it in a pop-out window. Drag videos to change their order. Use arrow keys on the drag handle for precise moves. Select a video to show its + Playlist button.</p>
         <div class="library-order-status" id="libraryOrderStatus" role="status" aria-live="polite"></div>
         <div class="library-order-status library-playlist-status" id="libraryPlaylistStatus" role="status" aria-live="polite"></div>
         <div class="library-grid" id="libraryGrid"></div>
@@ -1512,7 +1566,9 @@
 </div>
 
 <script src="/effect_catalog.js"></script>
+<script src="/photo_scene.js"></script>
 <script src="/vfx_engine.js"></script>
+<script src="/photo_layer.js"></script>
 <script src="/camera_motion.js"></script>
 <script src="/reflection_video.js"></script>
 <script src="/logo_motion_controls.js"></script>
@@ -1520,6 +1576,10 @@
 <script src="/auto_perform.js"></script>
 <script src="/source_range.js"></script>
 <script src="/video_framing.js"></script>
+<script src="/colour_settings.js"></script>
+<script src="/colour_field_video.js"></script>
+<script src="/colour_pipeline.js"></script>
+<link rel="stylesheet" href="/colour_controls.css">
 <script>
   const isMacEngine = new URLSearchParams(location.search).get('host') === '1';
   const requiresSafariPreview = !isMacEngine && ((navigator.maxTouchPoints > 1 && /Mac|iPad|iPhone/.test(navigator.platform + navigator.userAgent))
@@ -1545,6 +1605,13 @@
   const videoStage = document.getElementById('videoStage');
   const videoWrap = document.getElementById('videoWrap');
   const video = document.getElementById('video');
+  const cutoutOverlayVideo = document.createElement('video');
+  cutoutOverlayVideo.muted = true; cutoutOverlayVideo.loop = true; cutoutOverlayVideo.playsInline = true; cutoutOverlayVideo.preload = 'auto';
+  const cutoutOverlayCanvas = document.getElementById('cutoutOverlayCanvas');
+  const cutoutOverlaySelect = document.getElementById('cutoutOverlaySelect');
+  const cutoutOverlayLayout = document.getElementById('cutoutOverlayLayout');
+  let cutoutOverlayItems = [];
+  try { cutoutOverlayLayout.value = localStorage.getItem('clubCutoutOverlayLayout') || 'single'; } catch {}
   const playBtn = document.getElementById('playBtn');
   const loopBtn = document.getElementById('loopBtn');
   const muteBtn = document.getElementById('muteBtn');
@@ -1678,6 +1745,35 @@
   let fxWindow = null;
   let vfxWindow = null;
   let currentEffects = { hueRotate: 0, saturate: 100, contrast: 100, brightness: 100, blur: 0, invert: 0, sepia: 0 };
+  let currentColourGrade = ColourSettings.normalise();
+  const colourPipeline = new ColourPipeline();
+  const timelineColourPipeline = new ColourPipeline();
+  let colourClock={time:0,startedAt:Date.now(),playing:false};
+  let colourRenderTime=null;
+  const renderColourTime=()=>colourRenderTime ?? getColourTime();
+  function getColourTime(){return plPlaying&&plEntryReady?Math.max(0,(performance.now()-timelineEntryStartedAt)/1000):ColourSettings.clockTime(colourClock);}
+  function colourClockSnapshot(){return {time:Math.min(86400,getColourTime()),startedAt:Date.now(),playing:colourClock.playing};}
+  function setColourClock(time,playing,publish=true){
+    colourClock={time:Math.max(0,Math.min(86400,Number.isFinite(time)?time:0)),startedAt:Date.now(),playing:!!playing};
+    if(publish)broadcastState({type:'colourClock',clock:colourClock});
+  }
+  function setColourGrade(value,clock=null) {
+    const grade = ColourSettings.normalise(value);
+    if(clock)setColourClock(clock.time,clock.playing,false);
+    else if(ColourSettings.moving(grade)&&ColourSettings.motionKey(grade)!==ColourSettings.motionKey(currentColourGrade))setColourClock(0,!video.paused,false);
+    colourPipeline.configure(grade);
+    if (JSON.stringify(grade) === JSON.stringify(currentColourGrade)) {
+      broadcastState({type:'setColourGrade', grade:currentColourGrade,clock:colourClockSnapshot()});return;
+    }
+    currentColourGrade = grade;
+    colourPipeline.invalidate();
+    clones.forEach(c => c.getContext('2d').clearRect(0, 0, c.width, c.height));
+    if (vfxEngine) vfxEngine.resize(1, 1);
+    updateSingleFraming();
+    if (vfxState.enabled && video.readyState >= 2) renderVfxFrame();
+    broadcastState({type:'setColourGrade', grade:currentColourGrade,clock:colourClockSnapshot()});
+    window.ClubColourUI?.syncPlayer();
+  }
   let trailsEnabled = false;
   let trailAmount = 0.15;
   const vfxCanvas = document.getElementById('vfxCanvas');
@@ -1863,12 +1959,14 @@
   });
 
   video.addEventListener('play', () => {
+    setColourClock(getColourTime(),true);
     playBtn.textContent = video.paused ? 'Play' : 'Pause';
     if (loopMode === 2 && !rafId) startRenderLoop();
     syncFxTransport({ playing: !video.paused });
     if (playlistPreviewActive()) updatePlaylistPlaybackButton();
   });
   video.addEventListener('pause', () => {
+    if(!bounceReversing&&!(plPlaying&&plEntryReady))setColourClock(getColourTime(),false);
     playBtn.textContent = 'Play';
     syncFxTransport({ playing: false });
     if (playlistPreviewActive()) updatePlaylistPlaybackButton();
@@ -1954,6 +2052,7 @@
     const pct = (e.clientX - rect.left) / rect.width;
     const range = playbackBounds();
     video.currentTime = range.start + Math.max(0, Math.min(1, pct)) * (range.end - range.start);
+    setColourClock((video.currentTime-range.start)/playbackSpeed,!video.paused || bounceReversing);
   }
 
   function onLoopComplete() {
@@ -2001,6 +2100,65 @@
 
   let rafId = null;
 
+  async function refreshCutoutOverlays() {
+    try {
+      const response = await fetch('/api/cutout-overlays');
+      if (!response.ok) return;
+      cutoutOverlayItems = await response.json();
+      let selected = cutoutOverlaySelect.value;
+      if (!selected) { try { selected = localStorage.getItem('clubCutoutOverlay') || ''; } catch {} }
+      cutoutOverlaySelect.replaceChildren(new Option('Cutout overlay: Off', ''));
+      cutoutOverlayItems.forEach(item => cutoutOverlaySelect.add(new Option(item.name, item.id + '/' + item.renderId)));
+      if (cutoutOverlayItems.some(item => item.id + '/' + item.renderId === selected)) { cutoutOverlaySelect.value = selected; cutoutOverlaySelect.dispatchEvent(new Event('change')); }
+    } catch {}
+  }
+
+  function drawCutoutLayer(target, targetCtx) {
+    if (!cutoutOverlayVideo.src || cutoutOverlayVideo.readyState < 2 || !cutoutOverlayVideo.videoWidth) return;
+    const layout = cutoutOverlayLayout.value || 'single';
+    const grids = {single:[1,1],dual:[2,1],triple:[3,1],quad:[2,2],six:[3,2],octo:[4,2]};
+    const [cols,rows] = grids[layout] || grids.single;
+    const tileW = target.width / cols, tileH = target.height / rows;
+    for (let index=0; index<cols*rows; index++) {
+      const x=(index%cols)*tileW, y=Math.floor(index/cols)*tileH;
+      targetCtx.save();
+      targetCtx.beginPath(); targetCtx.rect(x,y,tileW,tileH); targetCtx.clip();
+      VideoFraming.draw(targetCtx, cutoutOverlayVideo, cutoutOverlayVideo.videoWidth, cutoutOverlayVideo.videoHeight,
+        tileW, tileH, 1, 0, 0, layout === 'single' ? 'contain' : 'cover', x, y);
+      targetCtx.restore();
+    }
+  }
+
+  function drawCutoutPreview() {
+    if (!cutoutOverlayVideo.src) return;
+    const rect = videoStage.getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width)), height = Math.max(1, Math.round(rect.height));
+    if (cutoutOverlayCanvas.width !== width || cutoutOverlayCanvas.height !== height) {
+      cutoutOverlayCanvas.width = width; cutoutOverlayCanvas.height = height;
+    }
+    const ctx = cutoutOverlayCanvas.getContext('2d');
+    ctx.clearRect(0,0,width,height); drawCutoutLayer(cutoutOverlayCanvas,ctx);
+  }
+
+  cutoutOverlaySelect.addEventListener('change', () => {
+    try { localStorage.setItem('clubCutoutOverlay',cutoutOverlaySelect.value); } catch {}
+    cutoutOverlayVideo.pause(); cutoutOverlayVideo.removeAttribute('src'); cutoutOverlayVideo.load();
+    videoWrap.classList.remove('cutout-overlay-active');
+    const [id,renderId] = cutoutOverlaySelect.value.split('/');
+    const item = cutoutOverlayItems.find(entry => entry.id===id && entry.renderId===renderId);
+    if (!item) { cutoutOverlayCanvas.getContext('2d').clearRect(0,0,cutoutOverlayCanvas.width,cutoutOverlayCanvas.height); broadcastState({type:'setCutoutOverlay',enabled:false}); return; }
+    cutoutOverlayVideo.src = `/cutout-asset/${id}/${renderId}/foreground.webm`;
+    cutoutOverlayVideo.load(); videoWrap.classList.add('cutout-overlay-active');
+    broadcastState({type:'setCutoutOverlay',id,renderId,enabled:true});
+    cutoutOverlayVideo.addEventListener('loadeddata', () => { drawCutoutPreview(); if (!video.paused) { cutoutOverlayVideo.play().catch(()=>{}); if(!rafId)startRenderLoop(); } }, {once:true});
+    if (!rafId) startRenderLoop();
+  });
+  cutoutOverlayLayout.addEventListener('change', () => { try { localStorage.setItem('clubCutoutOverlayLayout',cutoutOverlayLayout.value); } catch {} drawCutoutPreview(); broadcastState({type:'setCutoutOverlayLayout',layout:cutoutOverlayLayout.value}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCutoutOverlays(); });
+  video.addEventListener('play', () => { if (cutoutOverlayVideo.src) { cutoutOverlayVideo.play().catch(()=>{}); if(!rafId)startRenderLoop(); } });
+  video.addEventListener('pause', () => { if (cutoutOverlayVideo.src) cutoutOverlayVideo.pause(); });
+  refreshCutoutOverlays();
+
   function buildClones(count) {
     destroyClones();
     if (!video.src) return;
@@ -2032,7 +2190,8 @@
   function startRenderLoop() {
     stopRenderLoop();
     function draw() {
-      if (clones.length === 0 && !isRecording && !obsOutputActive && !bounceReversing && loopMode !== 2 && !trailsEnabled && !vfxState.enabled) return;
+      if (clones.length === 0 && !isRecording && !obsOutputActive && !bounceReversing && loopMode !== 2 && !trailsEnabled && !vfxState.enabled && (!cutoutOverlayVideo.src || cutoutOverlayVideo.paused)) { rafId = null; return; }
+      colourRenderTime=getColourTime();
 
       if (bounceReversing && bounceFrames.length > 0) {
         if (bounceFrameIdx > 0) bounceFrameIdx--;
@@ -2071,7 +2230,9 @@
           });
         }
         if (vfxState.enabled) renderVfxFrame();
+        drawCutoutPreview();
         if (isRecording || obsOutputActive) drawCompositeFrame();
+        colourRenderTime=null;
         rafId = requestAnimationFrame(draw);
         return;
       }
@@ -2093,6 +2254,7 @@
           drawZoomedTile(ctx, vw, vh, cw, ch);
         });
         if (vfxState.enabled) renderVfxFrame();
+        drawCutoutPreview();
         if (isRecording || obsOutputActive) drawCompositeFrame();
         if (loopMode === 2 && !video.paused && !video.seeking && video.readyState >= 2) {
           const idx = bounceFrames.length;
@@ -2103,6 +2265,7 @@
           }).catch(() => {}); // Loading/seeking can invalidate the source before capture completes.
         }
       }
+      colourRenderTime=null;
       rafId = requestAnimationFrame(draw);
     }
     rafId = requestAnimationFrame(draw);
@@ -2118,18 +2281,20 @@
   const SIX_POS_MAP = [0, 1, 2, 4, 5, 6];
 
   function drawZoomedTile(ctx, vw, vh, cw, ch, source = video) {
-    ctx.save(); ctx.filter = buildFilterString(currentEffects);
-    VideoFraming.draw(ctx, source, vw, vh, cw, ch, tileZoom, tilePanX, tilePanY, viewMode === 0 ? 'contain' : 'cover');
+    const frame = colourPipeline.render(source, currentColourGrade, buildFilterString(currentEffects),renderColourTime(),colourClock.playing);
+    ctx.save(); ctx.filter = ColourSettings.active(currentColourGrade) ? 'none' : buildFilterString(currentEffects);
+    VideoFraming.draw(ctx, frame, vw, vh, cw, ch, tileZoom, tilePanX, tilePanY, viewMode === 0 ? 'contain' : 'cover');
     ctx.restore();
   }
 
   function updateSingleFraming() {
     const smaller = viewMode === 0 && tileZoom < 1;
-    videoWrap.classList.toggle('zoomed-out',smaller || (viewMode===0 && trailsEnabled));
+    const coloured = ColourSettings.active(currentColourGrade);
+    videoWrap.classList.toggle('zoomed-out',smaller || (viewMode===0 && (trailsEnabled || coloured)));
     if (viewMode !== 0) return;
-    const canvasNeeded=smaller || trailsEnabled;
+    const canvasNeeded=smaller || trailsEnabled || coloured;
     if (canvasNeeded && video.src && !clones.length) { buildClones(0); return; }
-    if (!canvasNeeded && clones.length) { destroyClones(); if (vfxState.enabled || isRecording || obsOutputActive) startRenderLoop(); }
+    if (!canvasNeeded && clones.length) { destroyClones(); if (vfxState.enabled || isRecording || obsOutputActive || cutoutOverlayVideo.src) startRenderLoop(); }
     const orientation=CONFIGS[configIdx]?.[0] || '';
     const framing=smaller ? '' : VideoFraming.transform(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, tileZoom, tilePanX, tilePanY);
     // Match the composite renderer: mirroring also mirrors the framed crop.
@@ -2137,8 +2302,8 @@
     if(clones[0])clones[0].style.transform=orientation;
     if (bounceOverlay) bounceOverlay.style.transform = video.style.transform;
   }
-  new ResizeObserver(updateSingleFraming).observe(videoStage);
-  video.addEventListener('loadedmetadata', updateSingleFraming);
+  new ResizeObserver(() => { updateSingleFraming(); drawCutoutPreview(); }).observe(videoStage);
+  video.addEventListener('loadedmetadata', () => { updateSingleFraming(); if (cutoutOverlayVideo.src && !rafId) startRenderLoop(); });
 
   function applyTransforms() {
     if (viewMode === 0) { updateSingleFraming(); return; }
@@ -2331,6 +2496,11 @@
   const reflectionVideo = new ReflectionVideo();
   function listReflectionVideos() { return orderedLibraryVideos().map(v => ({filename: v.filename})); }
   function getReflectionVideoStatus() { return {message: reflectionVideo.message, ...reflectionVideo.snapshot()}; }
+  function getPhotoMaterialStatus() {
+    if (vfxState.logo3d.photoScene?.enabled) return vfxEngine?.photoSceneStatus() || '';
+    if (!vfxState.logo3d.photoSource?.url) return '';
+    return vfxEngine?.photoError || (vfxEngine?.photoImage ? '' : 'Loading saved photo crop…');
+  }
   function chooseReflectionVideo(filename, speed = 1) {
     const same = filename === vfxState.logo3d.reflectionSource?.filename, current = reflectionVideo.snapshot();
     setVfxLogo3d({reflectionSource: ReflectionVideo.normalise({filename, speed}), reflectionClock: {time:same?current.time:0, startedAt:Date.now(), playing:same?current.playing:true}});
@@ -2432,6 +2602,8 @@
     vfxState.logo3d.animation = VfxEngine.normaliseAnimation(vfxState.logo3d.animation);
     vfxState.logo3d.snake = VfxEngine.normaliseSnake(vfxState.logo3d.snake); vfxState.logo3d.fly = VfxEngine.normaliseFly(vfxState.logo3d.fly);
     vfxState.logo3d.reflectionSource = ReflectionVideo.normalise(vfxState.logo3d.reflectionSource);
+    vfxState.logo3d.photoSource = VfxEngine.normalisePhoto(vfxState.logo3d.photoSource);
+    vfxState.logo3d.photoScene = VfxEngine.normalisePhotoScene(vfxState.logo3d.photoScene);
     reflectionVideo.configure(vfxState.logo3d.reflectionSource, vfxState.logo3d.reflectionClock);
     vfxState.logo3d.animationClock ||= {time: 0, startedAt: Date.now(), playing: false};
     syncReflectionBackdrop();
@@ -3024,8 +3196,8 @@
 
   function renderVfxFrame() {
     if (!vfxEngine || !video.videoWidth) return;
-    const stageWidth = Math.max(1, videoStage.clientWidth);
-    const stageHeight = Math.max(1, videoStage.clientHeight);
+    const stageWidth = Math.max(1, videoStage.clientWidth || vfxCanvas.width/Math.min(devicePixelRatio||1,2) || 1280);
+    const stageHeight = Math.max(1, videoStage.clientHeight || vfxCanvas.height/Math.min(devicePixelRatio||1,2) || 720);
     const textureLimit = vfxEngine.maxTextureSize;
     const scale = Math.min(devicePixelRatio || 1, 2,
       Math.sqrt(18_000_000 / (stageWidth * stageHeight)), textureLimit / stageWidth, textureLimit / stageHeight);
@@ -3035,7 +3207,7 @@
       vfxSource.width = width;
       vfxSource.height = height;
     }
-    drawCompositeFrame(vfxSource, vfxSourceCtx, false, false, false);
+    drawCompositeFrame(vfxSource, vfxSourceCtx, false, false, false, false);
     const now = performance.now() / 1000;
     if (vfxAnalyser) {
       vfxAnalyser.getByteFrequencyData(vfxSpectrum);
@@ -3071,65 +3243,106 @@
 
   // --- Controls ---
 
+  async function readInstagramDownload(url, onEvent = () => {}) {
+    const res = await fetch('/download', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url })
+    });
+    if (!res.ok || !res.body) throw new Error(`Downloader returned HTTP ${res.status}.`);
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = '', result = null;
+    const consume = chunk => {
+      buffer += chunk;
+      const events = buffer.split('\n\n'); buffer = events.pop();
+      for (const event of events) {
+        const line = event.split('\n').find(value => value.startsWith('data:'));
+        if (!line) continue;
+        try {
+          const message = JSON.parse(line.slice(5).trim()); onEvent(message);
+          if (['done','need_cookies','error'].includes(message.status)) result = message;
+        } catch {}
+      }
+    };
+    while (true) {
+      const {done,value}=await reader.read();
+      if(done)break;
+      consume(decoder.decode(value,{stream:true}));
+    }
+    consume(decoder.decode());
+    if (buffer.trim()) {
+      const line=buffer.split('\n').find(value=>value.startsWith('data:'));
+      if(line)try{const message=JSON.parse(line.slice(5).trim());onEvent(message);if(['done','need_cookies','error'].includes(message.status))result=message;}catch{}
+    }
+    return result || {status:'error',message:'The downloader ended without a result.'};
+  }
+
   async function download() {
     const url = document.getElementById('url').value.trim();
     if (!url) return;
-
-    if (!url.includes('instagram.com')) {
-      setStatus('Not an Instagram URL.', 'error');
-      return;
-    }
-
-    document.getElementById('downloadBtn').disabled = true;
-    setStatus('Starting download...', '');
-
+    const button=document.getElementById('downloadBtn');button.disabled=true;setStatus('Starting download...', '');
     try {
-      const res = await fetch('/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url })
-      });
+      const result=await readInstagramDownload(url,event=>{if(event.status==='progress')setStatus(event.message,'');});
+      if(result.status==='done'){
+        setStatus('Download complete!','success');showVideo(result.filename);await loadLibrary();checkCookieStatus();
+      }else if(result.status==='need_cookies'){
+        setStatus(result.message,'error');showConnPanel();checkCookieStatus();
+      }else setStatus(result.message||'Download failed.','error');
+    }catch(error){setStatus('Connection error: '+error.message,'error');}
+    finally{button.disabled=false;}
+  }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
+  function normaliseInstagramUrl(value) {
+    try {
+      const parsed=new URL(value);
+      if(!['instagram.com','www.instagram.com','m.instagram.com'].includes(parsed.hostname.toLowerCase()))return null;
+      const match=parsed.pathname.match(/^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)\/?$/i);
+      if(!match)return null;
+      const kind=match[1].toLowerCase()==='reels'?'reel':match[1].toLowerCase();
+      return {url:`https://www.instagram.com/${kind}/${match[2]}/`,key:`${kind}/${match[2]}`};
+    }catch{return null;}
+  }
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const parts = buffer.split('\n\n');
-        buffer = parts.pop();
-
-        for (const part of parts) {
-          const line = part.replace(/^data: /, '');
-          if (!line) continue;
-          try {
-            const msg = JSON.parse(line);
-            if (msg.status === 'progress') {
-              setStatus(msg.message, '');
-            } else if (msg.status === 'done') {
-              setStatus('Download complete!', 'success');
-              showVideo(msg.filename);
-              loadLibrary();
-              checkCookieStatus();
-            } else if (msg.status === 'need_cookies') {
-              setStatus(msg.message, 'error');
-              showConnPanel();
-              checkCookieStatus();
-            } else if (msg.status === 'error') {
-              setStatus(msg.message || 'Download failed.', 'error');
-            }
-          } catch {}
-        }
+  async function downloadInstagramList() {
+    const button=document.getElementById('bulkInstagramDownload'),single=document.getElementById('downloadBtn');
+    const status=document.getElementById('bulkInstagramStatus'),results=document.getElementById('bulkInstagramResults');
+    const raw=document.getElementById('bulkInstagramUrls').value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+    if(!raw.length){status.textContent='Paste one Instagram Reel or Post link per line.';return;}
+    if(raw.length>100){status.textContent='Download up to 100 links in one batch.';return;}
+    button.disabled=true;single.disabled=true;results.replaceChildren();status.textContent='Preparing the queue…';
+    const seen=new Set(),queue=[];
+    for(const value of raw){
+      const parsed=normaliseInstagramUrl(value),item=document.createElement('li');
+      item.textContent=value;results.append(item);
+      if(!parsed){item.dataset.state='error';item.textContent+=' · Invalid Instagram Reel or Post link';continue;}
+      if(seen.has(parsed.key)){item.dataset.state='skipped';item.textContent+=' · Duplicate skipped';continue;}
+      seen.add(parsed.key);queue.push({url:parsed.url,item});
+    }
+    if(!queue.length){status.textContent='No valid, unique Instagram links to download.';button.disabled=false;single.disabled=false;return;}
+    let downloaded=0,failed=raw.length-queue.length,stoppedForLogin=false;
+    try{
+      for(let index=0;index<queue.length;index++){
+        const entry=queue[index];entry.item.dataset.state='running';
+        status.textContent=`Downloading ${index+1} of ${queue.length}…`;
+        try{
+          const result=await readInstagramDownload(entry.url,event=>{
+            if(event.status==='progress')entry.item.textContent=`${entry.url} · ${event.message}`;
+          });
+          if(result.status==='done'){downloaded++;entry.item.dataset.state='done';entry.item.textContent=`${result.filename} · Downloaded`;}
+          else if(result.status==='need_cookies'){
+            failed++;entry.item.dataset.state='error';entry.item.textContent=`${entry.url} · ${result.message}`;
+            status.textContent='Instagram login is needed. Refresh the connection, then run the remaining links.';showConnPanel();checkCookieStatus();stoppedForLogin=true;
+            for(const pending of queue.slice(index+1)){pending.item.dataset.state='pending';pending.item.textContent+= ' · Not started';}
+            break;
+          }else{failed++;entry.item.dataset.state='error';entry.item.textContent=`${entry.url} · ${result.message||'Download failed'}`;}
+        }catch(error){failed++;entry.item.dataset.state='error';entry.item.textContent=`${entry.url} · ${error.message}`;}
       }
-    } catch (err) {
-      setStatus('Connection error: ' + err.message, 'error');
-    } finally {
-      document.getElementById('downloadBtn').disabled = false;
+    }finally{
+      button.disabled=false;single.disabled=false;
+      if(downloaded)await loadLibrary();
+      status.textContent=stoppedForLogin?`Downloaded ${downloaded}; ${failed} failed. Remaining links were not started.`:`Finished · ${downloaded} downloaded, ${failed} failed or skipped.`;
+      if(downloaded)checkCookieStatus();
     }
   }
+  document.getElementById('bulkInstagramDownload').addEventListener('click',downloadInstagramList);
 
   function setStatus(msg, type) {
     document.getElementById('status').textContent = msg;
@@ -3152,6 +3365,7 @@
     videoTransition.prepare(chosenTransition,outgoingFrame);
     const loadToken = ++videoLoadToken;
     currentFilename = filename;
+    setColourClock(0,false);
     sourceRange = SourceRange.validate(range); sourceRangeFinished = false;
     window.loadVideoCues?.(filename);
     document.getElementById('timelineAddCurrent').disabled = false;
@@ -3211,7 +3425,7 @@
     }
     const count = CLONE_COUNTS[viewMode];
     if (count > 0) buildClones(count);
-    else if (vfxState.enabled && !rafId) startRenderLoop();
+    else if ((vfxState.enabled || cutoutOverlayVideo.src) && !rafId) startRenderLoop();
     document.querySelectorAll('.library-item').forEach(el => {
       el.classList.toggle('active', el.dataset.filename === filename);
     });
@@ -3252,6 +3466,7 @@
     }
     sourceRangeFinished = false;
     video.currentTime = playbackBounds().start;
+    setColourClock(0,wasPlaying);
     progressFill.style.width = '0%';
     window.syncVideoCueFields?.();
     broadcastState({type:'seek', time:video.currentTime});
@@ -3300,6 +3515,7 @@
     if (bounceReversing) {
       stopBounce();
       video.pause();
+      setColourClock(getColourTime(),false);
       broadcastState({ type: 'pause' });
       return;
     }
@@ -3415,7 +3631,7 @@
     if (viewMode > 0) buildPresetButtons();
     const count = CLONE_COUNTS[viewMode];
     if (count > 0 && video.src) buildClones(count);
-    else if (vfxState.enabled && !rafId) startRenderLoop();
+    else if ((vfxState.enabled || cutoutOverlayVideo.src) && !rafId) startRenderLoop();
     updateSingleFraming();
     document.querySelectorAll('#layoutMenu .popup-opt').forEach(b => {
       b.classList.toggle('active', parseInt(b.dataset.mode) === mode);
@@ -3541,6 +3757,7 @@
     manualTransitionParams = {};
     manualTransitionSeed = 1;
     setPlaybackRange(null);
+    setColourGrade(null);
     setLoopMode(0);
     setPlaybackSpeed(1);
     setViewModeTo(0);
@@ -3558,6 +3775,7 @@
     setPlaybackSpeed(config.speed ?? 1);
     if(config.muted !== undefined){video.muted=!!config.muted;muteBtn.textContent=video.muted?'Unmute':'Mute';muteBtn.classList.toggle('active',video.muted);syncFxTransport({muted:video.muted});}
     applyZoomPan(config.zoom ?? 1, config.panX ?? 0, config.panY ?? 0);
+    setColourGrade(config.colourGrade,config._colourTime!==undefined?{time:config._colourTime,playing:plPlaying&&plEntryReady}:null);
     if(config.duration || config.effects!==undefined || config.trailsEnabled!==undefined)applyPlaylistColour(config);
   }
 
@@ -3759,6 +3977,7 @@
         video: filename, view: preset.view, preset: preset.preset,
         loopMode: preset.loopMode, speed: preset.speed ?? 1,
         zoom: preset.zoom, panX: preset.panX, panY: preset.panY,
+        colourGrade: ColourSettings.normalise(preset.colourGrade),
         ...(preset.sourceRange ? {sourceRange: {...preset.sourceRange}} : {}),
         duration: { type, value },
         transition: normaliseTransition({
@@ -3810,6 +4029,7 @@
       id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
       name, view: VIEW_NAMES[viewMode], preset: configIdx + 1,
       loopMode, speed: playbackSpeed, zoom: tileZoom, panX: tilePanX, panY: tilePanY,
+      colourGrade: ColourSettings.clone(currentColourGrade),
       ...(sourceRange ? {sourceRange: {...sourceRange}} : {}),
     };
     const presets = await loadVideoPresets(filename);
@@ -3855,15 +4075,48 @@
     requestMacFullscreen();
   }
 
-  let previewFullscreenHome = null, previewTransportHome = null, previewFullscreenMode = null;
+  let previewFullscreenHome = null, previewTransportHome = null, previewFullscreenMode = null, previewStageAspect = null;
+  function displayAspectRatio() {
+    const width = Number(screen.width) || window.innerWidth;
+    const height = Number(screen.height) || window.innerHeight;
+    return width > 0 && height > 0 ? width / height : 16 / 9;
+  }
+  function sizeOutputPreviewFrame() {
+    const fullscreen = !!previewFullscreenMode || document.fullscreenElement === videoWrap;
+    const playlistPreview = document.body.classList.contains('playlist-mode');
+    if (playlistPreview && !fullscreen) {
+      videoWrap.classList.remove('screen-matched-preview');
+      videoStage.style.removeProperty('width');
+      videoStage.style.removeProperty('height');
+      videoWrap.style.removeProperty('--preview-stage-width');
+      videoWrap.style.removeProperty('--preview-stage-height');
+      return;
+    }
+    videoWrap.classList.toggle('screen-matched-preview', !playlistPreview);
+    const aspect = playlistPreview ? playlistPreviewRatio() : displayAspectRatio();
+    previewStageAspect = aspect;
+    const maxWidth = fullscreen ? window.innerWidth : videoWrap.clientWidth;
+    const maxHeight = fullscreen ? window.innerHeight : window.innerHeight * 0.6;
+    if (!(maxWidth > 0 && maxHeight > 0 && aspect > 0)) return;
+    const frameWidth = Math.min(maxWidth, maxHeight * aspect);
+    const frameHeight = frameWidth / aspect;
+    videoStage.style.width = `${frameWidth}px`;
+    videoStage.style.height = `${frameHeight}px`;
+    videoWrap.style.setProperty('--preview-stage-width', `${frameWidth}px`);
+    videoWrap.style.setProperty('--preview-stage-height', `${frameHeight}px`);
+  }
+  new ResizeObserver(sizeOutputPreviewFrame).observe(videoWrap);
+  new MutationObserver(sizeOutputPreviewFrame).observe(document.body, {attributes:true, attributeFilter:['class']});
   function restorePreviewFullscreen() {
     if (!previewFullscreenMode) return;
     const playing = !video.paused;
     previewFullscreenMode = null; videoWrap.classList.remove('preview-fullscreen');
+    previewStageAspect = null;
     document.getElementById('previewFullscreenBtn').textContent = 'Preview fullscreen';
     document.getElementById('previewFullscreenBtn').setAttribute('aria-pressed', 'false');
     if (previewTransportHome?.isConnected) { previewTransportHome.replaceWith(controlsEl); previewTransportHome = null; }
     if (previewFullscreenHome?.isConnected) { previewFullscreenHome.replaceWith(videoWrap); previewFullscreenHome = null; }
+    sizeOutputPreviewFrame();
     controlsEl.classList.remove('hidden'); clearTimeout(hideTimer);
     if (playing) video.play().catch(() => {});
     window.dispatchEvent(new CustomEvent('club-preview-fullscreen', {detail: false}));
@@ -3875,11 +4128,13 @@
     }
     if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
     const playing = !video.paused;
+    sizeOutputPreviewFrame();
     previewFullscreenHome = document.createComment('Private preview home'); videoWrap.before(previewFullscreenHome);
     if (!videoWrap.contains(controlsEl)) {
       previewTransportHome = document.createComment('Private preview transport home'); controlsEl.before(previewTransportHome); videoWrap.append(controlsEl);
     }
     previewFullscreenMode = 'pending'; videoWrap.classList.add('preview-fullscreen'); document.body.append(videoWrap);
+    sizeOutputPreviewFrame();
     document.getElementById('previewFullscreenBtn').textContent = 'Exit preview fullscreen';
     document.getElementById('previewFullscreenBtn').setAttribute('aria-pressed', 'true');
     if (playing) video.play().catch(() => {});
@@ -3894,9 +4149,10 @@
     showControls();
   }
   document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement === videoWrap) previewFullscreenMode = 'native';
+    if (document.fullscreenElement === videoWrap) { previewFullscreenMode = 'native'; sizeOutputPreviewFrame(); }
     else if (previewFullscreenMode === 'native') restorePreviewFullscreen();
   });
+  window.addEventListener('resize', sizeOutputPreviewFrame);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && previewFullscreenMode === 'window') { event.preventDefault(); restorePreviewFullscreen(); }
   });
@@ -3923,6 +4179,11 @@
         item.dataset.filename = v.filename;
         item.draggable = true;
         item.onclick = () => { if (!suppressLibraryClick) showVideo(v.filename); };
+        item.addEventListener('dblclick', event => {
+          if (suppressLibraryClick || event.target.closest('button,input,a,.library-drag-handle,.library-file-path')) return;
+          event.preventDefault();
+          LibraryPreview.open(v.filename);
+        });
         item.addEventListener('contextmenu', event => {
           event.preventDefault();
           openLibraryPlaylistDialog(v.filename);
@@ -3943,6 +4204,7 @@
         const img = document.createElement('img');
         img.src = '/thumbnail/' + encodeURIComponent(v.filename);
         img.alt = v.filename;
+        img.title = 'Double-click to play in a pop-out window';
         img.loading = 'lazy';
 
         const label = document.createElement('div');
@@ -3968,9 +4230,35 @@
         addToPlaylist.setAttribute('aria-label', 'Add ' + playlistVideoName(v.filename) + ' to playlist');
         addToPlaylist.onclick = event => { event.stopPropagation(); openLibraryPlaylistDialog(v.filename); };
 
+        const details = document.createElement('div');
+        details.className = 'library-file-details';
+        const path = document.createElement('code');
+        path.className = 'library-file-path';
+        path.textContent = v.path || '';
+        path.title = 'Full file path';
+        path.onclick = event => event.stopPropagation();
+        const actions = document.createElement('div');
+        actions.className = 'library-file-actions';
+        const popout = document.createElement('button');
+        popout.type = 'button';
+        popout.textContent = 'Pop out';
+        popout.setAttribute('aria-label', 'Play ' + v.filename + ' in a pop-out window');
+        popout.onclick = event => { event.stopPropagation(); LibraryPreview.open(v.filename); };
+        const finder = document.createElement('button');
+        finder.type = 'button';
+        finder.textContent = 'Open in Finder';
+        finder.disabled = !v.finder_available;
+        finder.title = 'Select the original file in Finder on the Mac';
+        const fileStatus = document.createElement('div');
+        fileStatus.className = 'library-file-status';
+        fileStatus.setAttribute('role', 'status');
+        finder.onclick = event => { event.stopPropagation(); LibraryPreview.reveal(v.filename, finder, fileStatus); };
+        actions.append(popout, finder);
+        details.append(label, path, actions, fileStatus);
+
         item.appendChild(handle);
         item.appendChild(img);
-        item.appendChild(label);
+        item.appendChild(details);
         item.appendChild(addToPlaylist);
         item.appendChild(del);
         libraryGrid.appendChild(item);
@@ -4178,7 +4466,7 @@
     const width = Math.min(1920, Math.max(2, videoStage.clientWidth));
     const height = Math.max(2, Math.round(width * videoStage.clientHeight / Math.max(1, videoStage.clientWidth)));
     if (logoRenderSource.width !== width || logoRenderSource.height !== height) { logoRenderSource.width = width; logoRenderSource.height = height; }
-    drawCompositeFrame(logoRenderSource, logoRenderSourceCtx, false, false, false);
+    drawCompositeFrame(logoRenderSource, logoRenderSourceCtx, false, false, false, false);
     logoRenderEngine.setLogo3d({...vfxState.logo3d, backdrop: 'black', ...(logoRecordingClock ? {animationClock: logoRecordingClock} : {})});
     logoRenderEngine.setReflectionSource(reflectionVideo.frame(), !!vfxState.logo3d.reflectionSource?.filename);
     logoRenderEngine.render(logoRenderSource, {...vfxState, scene: 6, enabled: true, baseEnabled:false, logoEnabled:true}, {width: format.width, height: format.height, fitObject: true});
@@ -4350,8 +4638,9 @@
       const cleanup = () => { clearTimeout(timeout); video.removeEventListener('seeked', ready); };
       video.addEventListener('seeked', ready, { once: true });
       video.currentTime = time;
+      setColourClock(Math.max(0,(time-playbackBounds().start)/playbackSpeed),false);
       if (!video.seeking && Math.abs(video.currentTime - time) < 0.02) ready();
-    });
+    }).then(async()=>{if(!await colourPipeline.prepare(currentColourGrade,getColourTime()))throw new Error(colourPipeline.status || 'The moving donor is not ready.');});
   }
 
   async function toggleInstagramCapture() {
@@ -4388,6 +4677,13 @@
       setCaptureStatus('Wait for the selected reflection video to load, or choose another reflection source in VFX.'); return;
     }
     if (format.reusable && !logoRenderEngine?.logoSurfaceReady) { setCaptureStatus('Wait for the logo render preview to load.'); return; }
+    const materialEngine = format.reusable ? logoRenderEngine : vfxEngine;
+    if (vfxState.enabled && VfxEngine.logoEnabled(vfxState) && vfxState.logo3d.photoScene?.enabled && materialEngine?.photoSceneStatus()) {
+      setCaptureStatus(materialEngine.photoSceneStatus()); return;
+    }
+    if (vfxState.enabled && VfxEngine.logoEnabled(vfxState) && !vfxState.logo3d.photoScene?.enabled && vfxState.logo3d.photoSource?.url && !materialEngine?.photoImage) {
+      setCaptureStatus(materialEngine?.photoError || 'Wait for the saved photo crop to load before recording.'); return;
+    }
     const rect = captureRect();
     if (!rect) { setCaptureStatus('The playback stage is not ready.'); return; }
 
@@ -4506,22 +4802,27 @@
   let recordedChunks = [];
   let obsOutputActive = false;
 
-  function drawCompositeFrame(targetCanvas = compCanvas, targetCtx = compCtx, useVfx = true, includeCaption = true, includeTransition = true) {
+  function drawCompositeFrame(targetCanvas = compCanvas, targetCtx = compCtx, useVfx = true, includeCaption = true, includeTransition = true, usePhotos = true) {
     if (!targetCanvas || !targetCtx) return;
+    if(usePhotos&&window.PhotoPlayback?.enabled&&getPhotoLayerState().mode==='standalone'){
+      PhotoPlayback.draw(targetCanvas,targetCtx);return;
+    }
     if (useVfx && isReflectionOnly() && !vfxFrameReady) {
-      targetCtx.fillStyle = '#000'; targetCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height); return;
+      targetCtx.fillStyle = '#000'; targetCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height); drawCutoutLayer(targetCanvas,targetCtx); if(usePhotos)window.PhotoPlayback?.draw(targetCanvas,targetCtx); return;
     }
     if (useVfx && vfxState.enabled && vfxFrameReady) {
       targetCtx.drawImage(vfxCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
+      drawCutoutLayer(targetCanvas,targetCtx);
       if (includeCaption && !isReflectionOnly()) drawCompositeCaption(targetCanvas, targetCtx);
       if (includeTransition) videoTransition.draw(targetCtx, targetCanvas.width, targetCanvas.height);
+      if(usePhotos)window.PhotoPlayback?.draw(targetCanvas,targetCtx);
       return;
     }
     const reverseFrame = bounceReversing ? bounceFrames[bounceFrameIdx] : null;
-    const frameSource = reverseFrame || video;
+    const frameSource = colourPipeline.render(reverseFrame || video, currentColourGrade, buildFilterString(currentEffects),renderColourTime(),colourClock.playing);
     const vw = reverseFrame ? reverseFrame.width : video.videoWidth;
     const vh = reverseFrame ? reverseFrame.height : video.videoHeight;
-    if (!vw || !vh) return;
+    if (!vw || !vh) {targetCtx.fillStyle='#000';targetCtx.fillRect(0,0,targetCanvas.width,targetCanvas.height);if(usePhotos)window.PhotoPlayback?.draw(targetCanvas,targetCtx);return;}
 
     const cw = targetCanvas.width, ch = targetCanvas.height;
     targetCtx.fillStyle = '#000';
@@ -4552,7 +4853,7 @@
         targetCtx.translate(tx + tileW / 2, ty + tileH / 2);
         targetCtx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
 
-        targetCtx.filter = buildFilterString(currentEffects);
+        targetCtx.filter = ColourSettings.active(currentColourGrade) ? 'none' : buildFilterString(currentEffects);
         if (trailsEnabled && clones[idx] && clones[idx].width) {
           targetCtx.filter = 'none';
           targetCtx.drawImage(clones[idx], -tileW / 2, -tileH / 2, tileW, tileH);
@@ -4565,8 +4866,10 @@
       }
     }
 
+    drawCutoutLayer(targetCanvas,targetCtx);
     if (includeCaption) drawCompositeCaption(targetCanvas, targetCtx);
     if (includeTransition) videoTransition.draw(targetCtx, targetCanvas.width, targetCanvas.height);
+    if(usePhotos)window.PhotoPlayback?.draw(targetCanvas,targetCtx);
   }
 
   function drawCompositeCaption(targetCanvas, targetCtx) {
@@ -4593,7 +4896,15 @@
   let recTimerInterval = null;
   let recStopping = false;
 
-  function startRecording() {
+  let recordingStarting=false;
+  async function startRecording() {
+    if(isRecording||recordingStarting)return;
+    recordingStarting=true;
+    const run=videoLoadToken,grade=currentColourGrade;
+    const ready=await colourPipeline.prepare(grade,getColourTime());
+    recordingStarting=false;
+    if(run!==videoLoadToken||grade!==currentColourGrade){setStatus('The look changed. Press Record again.','');return;}
+    if(!ready){setStatus(colourPipeline.status || 'The moving donor is not ready.','error');return;}
     compCanvas = document.createElement('canvas');
     compCanvas.width = 1920;
     compCanvas.height = 1080;
@@ -4601,6 +4912,7 @@
     recordedChunks = [];
     recStopping = false;
 
+    drawCompositeFrame();
     const stream = compCanvas.captureStream(30);
 
     if (!video.muted) {
@@ -4738,6 +5050,7 @@
   let plCueTimers = [];
   let plCueRun = 0;
   let plVfxBeforePlaylist = null;
+  let plPhotosBeforePlaylist = null;
   let plPlayheadFrame = 0;
   let plEntryReady = false;
   let plSlug = '';
@@ -5181,6 +5494,7 @@
     return {
       view: VIEW_NAMES[viewMode], preset: configIdx + 1,
       loopMode, speed: playbackSpeed, zoom: tileZoom, panX: tilePanX, panY: tilePanY,
+      colourGrade: ColourSettings.clone(currentColourGrade),
       ...(sourceRange ? {sourceRange: {...sourceRange}} : {}),
     };
   }
@@ -5194,6 +5508,7 @@
     plZoom.value = layout.zoom;
     plPanX.value = layout.panX;
     plPanY.value = layout.panY;
+    setColourGrade(layout.colourGrade);
   }
 
   function sameLayout(a, b) {
@@ -5203,7 +5518,8 @@
       && Number(a.zoom) === Number(b.zoom)
       && Number(a.panX) === Number(b.panX)
       && Number(a.panY) === Number(b.panY)
-      && JSON.stringify(a.sourceRange ?? null) === JSON.stringify(b.sourceRange ?? null);
+      && JSON.stringify(a.sourceRange ?? null) === JSON.stringify(b.sourceRange ?? null)
+      && JSON.stringify(ColourSettings.normalise(a.colourGrade)) === JSON.stringify(ColourSettings.normalise(b.colourGrade));
   }
 
   function manualPlaylistConfigChanged() {
@@ -5232,7 +5548,7 @@
   const TABS = ['library', 'playlist', 'settings'];
   function switchTab(tab) {
     const idx = TABS.indexOf(tab);
-    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+    document.querySelectorAll('.tab:not(.cutout-link)').forEach((t, i) => t.classList.toggle('active', i === idx));
     document.getElementById('libraryTab').classList.toggle('active', tab === 'library');
     document.getElementById('playlistTab').classList.toggle('active', tab === 'playlist');
     document.getElementById('settingsTab').classList.toggle('active', tab === 'settings');
@@ -5360,11 +5676,16 @@
     plPlaylist.name = name;
     const slug = plSlug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '');
     plSlug = slug;
-    await fetch('/api/playlist/' + encodeURIComponent(slug), {
+    const response = await fetch('/api/playlist/' + encodeURIComponent(slug), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(plPlaylist),
     });
+    if (!response.ok) {
+      const result = await response.json().catch(()=>({}));
+      timelineStatus.textContent = result.error || 'Could not save the playlist. Your edits are still here.';
+      return;
+    }
     loadPlaylists();
   }
 
@@ -5389,6 +5710,7 @@
       zoom: VideoFraming.zoomValue(plZoom.value),
       panX: Math.max(-1, Math.min(1, Number(plPanX.value) || 0)),
       panY: Math.max(-1, Math.min(1, Number(plPanY.value) || 0)),
+      colourGrade: ColourSettings.clone(currentColourGrade),
       ...(plSourceRange ? {sourceRange: {...plSourceRange}} : {}),
     };
     const selectedPreset = (videoPresetCache.get(vid) || []).find(item => item.id === plSavedLayout.value);
@@ -5536,6 +5858,9 @@
       animation: VfxEngine.normaliseAnimation(value.animation),
       snake: VfxEngine.normaliseSnake(value.snake), fly: VfxEngine.normaliseFly(value.fly),
       reflectionSource: ReflectionVideo.normalise(value.reflectionSource),
+      photoSource: VfxEngine.normalisePhoto(value.photoSource),
+      photoScene: VfxEngine.normalisePhotoScene(value.photoScene),
+      ...(value.photoLayer ? {photoLayer:PhotoLayer.normalise(value.photoLayer)} : {}),
       skin: VfxEngine.materials.includes(value.skin) ? value.skin : 'chrome',
       font: ['modern','bungee','serif'].includes(value.font) ? value.font : 'modern',
       quality: ['balanced','high','ultra'].includes(value.quality) ? value.quality : 'high',
@@ -5631,7 +5956,7 @@
         label.append(toggle); fields.append(label);
         if (cue.logoLayer) {
           const details = document.createElement('details'), title = document.createElement('summary'); title.textContent = 'Logo overlay appearance, reflections and motion'; details.style.gridColumn='1 / -1'; details.append(title);
-          window.LogoMotionControls?.mount(details, {settings:cue.logoLayer,showAppearance:true,showReflection:true,showPreview:true,getPreviewCue:()=>raw,getPreviewVideo:()=>plCueEntry?.video,onChange:patch=>Object.assign(raw.logoLayer,patch)}); fields.append(details);
+          window.LogoMotionControls?.mount(details, {settings:cue.logoLayer,showAppearance:true,showReflection:true,showPreview:true,getPreviewCue:()=>raw,getPreviewVideo:()=>plCueEntry?.video,getPreviewColour:()=>ColourSettings.at(plCueEntry,raw.at || 0),onChange:patch=>Object.assign(raw.logoLayer,patch)}); fields.append(details);
         }
       }
       const isObject = cue.effect === 'mirror';
@@ -5648,14 +5973,14 @@
         field('Spin','spin','number',{min:'0',max:'2'});
       }
       if(cue.effect==='camera') {
-        field('Camera mode','cameraMotion.mode','select',{options:{video:'Movement mask',glow:'Movement glow',distort:'Movement distortion'}});
+        field('Camera mode','cameraMotion.mode','select',{options:{video:'Reveal video through movement',silhouette:'Black silhouettes over video',glow:'Movement glow',distort:'Movement distortion'}});
         for(const [label,key,min,max] of [['Movement threshold','threshold',.01,.5],['Sensitivity / gain','gain',1,12],['Comparison delay','delay',.05,2],['Movement trails','trails',0,3],['Movement strength','strength',0,2]])field(label,'cameraMotion.'+key,'number',{min:String(min),max:String(max),step:'0.01'});
         field('Mirror camera movement','cameraMotion.mirror','checkbox');field('Compensate for light changes','cameraMotion.compensate','checkbox');
       }
       if (cue.effect === 'logo' || cue.effect === 'text') {
         const automation = document.createElement('details'); automation.style.gridColumn = '1 / -1';
         automation.append(Object.assign(document.createElement('summary'), {textContent: 'Object appearance, reflections and motion'}));
-        window.LogoMotionControls?.mount(automation, {settings: {...cue, ...raw},showAppearance:true,showReflection:true,showPreview:true,getPreviewCue:()=>raw,getPreviewVideo:()=>plCueEntry?.video, onChange: patch => Object.assign(raw, patch)});
+        window.LogoMotionControls?.mount(automation, {settings: {...cue, ...raw},showAppearance:true,showReflection:true,showPreview:true,getPreviewCue:()=>raw,getPreviewVideo:()=>plCueEntry?.video,getPreviewColour:()=>ColourSettings.at(plCueEntry,raw.at || 0), onChange: patch => Object.assign(raw, patch)});
         fields.append(automation);
       }
       row.append(head, fields); plCueList.appendChild(row);
@@ -5669,6 +5994,7 @@
   }
   function applyPlaylistCue(value, elapsed = 0, playing = true) {
     const cue = normalisePlaylistCue(value);
+    if(cue.photoLayer)setPhotoLayer({...cue.photoLayer,clock:{time:Math.max(0,elapsed),startedAt:Date.now(),playing}});
     if (cue.effect === 'off') { setVfxState({ enabled: false }); return; }
     let scene = Number(cue.effect.slice(6));
     if (cue.effect === 'video') {
@@ -5684,7 +6010,7 @@
       scene = 6;
       setVfxLogo3d({ kind: cue.effect === 'logo' ? 'logo' : 'text', text: cue.text || '@tonyt.dj',
         backdrop: cue.backdrop, orientation: cue.orientation, animation: cue.animation, animationClock: {time: Math.max(0, elapsed), startedAt: Date.now(), playing},
-        snake:cue.snake,fly:cue.fly,reflectionSource:cue.reflectionSource,
+        snake:cue.snake,fly:cue.fly,reflectionSource:cue.reflectionSource,photoSource:cue.photoSource,photoScene:cue.photoScene,
         reflectionClock:{time:Math.max(0,elapsed)*cue.reflectionSource.speed,startedAt:Date.now(),playing},
         skin:cue.skin,font:cue.font,bevel:cue.bevel,roughness:cue.roughness,reflection:cue.reflection,environment:cue.environment,exposure:cue.exposure,quality:cue.quality,
         x: cue.x, y: cue.y, scale: cue.scale, axis: cue.axis,
@@ -5711,6 +6037,12 @@
         if (plPlaying && run === plCueRun) applyPlaylistCue(cue);
       }, (cue.at - offset) * 1000));
     });
+    (entry.colourCues || []).forEach(cue => {
+      if (cue.at <= offset) return;
+      plCueTimers.push(setTimeout(() => {
+        if (plPlaying && run === plCueRun) setColourGrade(cue.grade,{time:cue.at,playing:true});
+      }, (cue.at - offset) * 1000));
+    });
     // Layout events change the running video's composition, retaining its time.
     // The same setters broadcast to clean output and feed the recording canvas.
     (entry.layoutCues || []).forEach(cue => {
@@ -5727,7 +6059,7 @@
   }
 
   function playlistLayoutAt(entry, seconds) {
-    const result = {...entry};
+    const result = {...entry, colourGrade: ColourSettings.at(entry, seconds),_colourTime:seconds};
     for (const cue of [...entry.layoutCues || []].sort((a, b) => a.at - b.at)) {
       if (cue.at > seconds) break;
       for (const key of ['view', 'preset', 'zoom', 'panX', 'panY', 'effects', 'trailsEnabled', 'trailAmount']) if (cue[key] !== undefined) result[key] = key === 'effects' ? {...result.effects, ...cue.effects} : cue[key];
@@ -5738,6 +6070,7 @@
   function applyPlaylistColour(config) {
     const effects = {...PLAYLIST_NEUTRAL_EFFECTS, ...config.effects};
     if (JSON.stringify(effects) !== JSON.stringify(currentEffects)) applyEffectsFromController(effects);
+    setColourGrade(config.colourGrade,config._colourTime!==undefined?{time:config._colourTime,playing:plPlaying&&plEntryReady}:null);
     const amount=config.trailAmount ?? .15;
     if (amount !== trailAmount) setTrailAmount(amount);
     const enabled = !!config.trailsEnabled;
@@ -5888,6 +6221,7 @@
   let timelinePreviewRun = 0;
   let timelineEntryStartedAt = 0;
   let timelineVfxBeforePreview = null;
+  let timelinePhotosBeforePreview = null;
   let timelineCueKey = '';
   function playlistPreviewRatio() {
     if (playlistPreviewAspect.value === 'screen') return screen.width / screen.height || 16 / 9;
@@ -5905,6 +6239,7 @@
   window.addEventListener('resize', () => { if (playlistPreviewAspect.value === 'screen') applyPlaylistPreviewAspect(); });
   applyPlaylistPreviewAspect();
   function restoreTimelineVfxPreview() {
+    if(timelinePhotosBeforePreview){setPhotoLayer(timelinePhotosBeforePreview);timelinePhotosBeforePreview=null;}
     if (!timelineVfxBeforePreview) return;
     setVfxLogo3d(timelineVfxBeforePreview.logo3d);
     setVfxShape(timelineVfxBeforePreview.shape);
@@ -5931,6 +6266,7 @@
     const {active,key,elapsed}=playlistCueAt(index,local);
     if (!active) { restoreTimelineVfxPreview(); return; }
     if (key === timelineCueKey) {
+      if(active.photoLayer)setPhotoLayer({...active.photoLayer,clock:{time:Math.max(0,elapsed),startedAt:Date.now(),playing:false}});
       if (active.effect === 'logo' || active.effect === 'text' || active.logoLayer) {
         const object=active.logoLayer || active;
         setVfxLogo3d({animationClock:{time:Math.max(0,elapsed),startedAt:Date.now(),playing:false},
@@ -5939,6 +6275,7 @@
       return;
     }
     if (!timelineVfxBeforePreview) timelineVfxBeforePreview = JSON.parse(JSON.stringify(vfxState));
+    if(active.photoLayer&&!timelinePhotosBeforePreview)timelinePhotosBeforePreview=getPhotoLayerState();
     applyPlaylistCue(active, elapsed, false);
     timelineCueKey = key;
   }
@@ -6011,7 +6348,22 @@
         button.onclick=async event=>{event.stopPropagation();await setTimelinePlayhead((timelineSegments[index]?.start || 0)+cue.at+.001,{transitionPreview:false});openPlaylistCueEditor(index,cueIndex);};
         effectsLane.append(button);
       });
-      clip.append(layoutLane,effectsLane);
+      const colourLane=document.createElement('div');colourLane.className='timeline-lane timeline-colour-lane';
+      const colourPoints=[{at:0},...(entry.colourCues || []).filter(c=>c.at>0&&c.at<duration)].sort((a,b)=>a.at-b.at);
+      colourPoints.forEach((point,i)=>{
+        const grade=ColourSettings.at(entry,point.at),end=colourPoints[i+1]?.at ?? duration;
+        const button=document.createElement('button');button.type='button';button.className='timeline-event colour-event';button.dataset.at=point.at;
+        button.style.left=(point.at/duration*100)+'%';button.style.width=((end-point.at)/duration*100)+'%';
+        button.textContent=formatPlaylistTime(point.at)+' · '+(grade.enabled?grade.palette.name:'Colour off');
+        button.title=`Edit colour palette at ${point.at}s into clip ${index+1}. ${grade.enabled?grade.palette.name+' at '+Math.round(grade.strength*100)+'%':'Original colours'}.`;
+        button.setAttribute('aria-label',button.title);
+        if(grade.enabled)button.style.borderBottomImage='none';
+        const strip=document.createElement('span');strip.className='colour-cue-strip';
+        strip.style.background=grade.enabled?'linear-gradient(90deg,'+grade.palette.stops.map(s=>s.colour+' '+s.at*100+'%').join(',')+')':'#67756f';button.append(strip);
+        button.onclick=async event=>{event.stopPropagation();await setTimelinePlayhead((timelineSegments[index]?.start || 0)+point.at+.001,{transitionPreview:false});const panel=document.getElementById('insColourPanel');if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'});}};
+        colourLane.append(button);
+      });
+      clip.append(layoutLane,effectsLane,colourLane);
       const transition = normaliseTransition(entry.transition);
       if (transition.type !== 'cut') {
         const chip = document.createElement('button');
@@ -6075,6 +6427,7 @@
       : vfxState.scene === 7 ? 'camera' : vfxState.scene === -1 ? 'video' : 'scene-' + vfxState.scene;
     const object = effect === 'mirror' ? vfxState.shape : effect === 'text' || effect === 'logo' ? vfxState.logo3d : {};
     return normalisePlaylistCue({ ...object, at: 0, effect,
+      photoLayer:window.getPhotoLayerState?.(),
       intensity: vfxState.intensity, feedback: vfxState.feedback, cameraMotion: vfxState.motion,
       logoLayer: !onlyLogo && VfxEngine.logoEnabled(vfxState) ? {...vfxState.logo3d} : null });
   }
@@ -6188,6 +6541,7 @@
     document.getElementById('plInspectorActions').hidden = !entry;
     document.getElementById('insChangePanel').hidden = !entry;
     timelineTrack.querySelectorAll('.timeline-clip').forEach(clip => clip.classList.toggle('selected', Number(clip.dataset.index) === plPreviewIdx));
+    window.ClubColourUI?.refreshInspector();
     if (!entry) return;
     const selected=selectedLayoutChange(), composed=playlistLayoutAt(entry,selected.local);
     const compositionChanges=[{at:0},...(entry.layoutCues || [])].sort((a,b)=>a.at-b.at);
@@ -6245,7 +6599,7 @@
         if(range&&Number.isFinite(duration)&&(range.start>=duration-.099||(range.end!==null&&range.end>duration+.001)))throw new Error('Keep the cue range within the source video.');
         if(range&&(range.start||range.end!==null))entry.sourceRange=range;else delete entry.sourceRange;
       } else if(id==='insVideo') {entry.video=value;delete entry.sourceRange;}
-      else if(id==='insDurationType'||id==='insDurationValue') entry.duration={type:field('DurationType'),value:Math.max(1,Number(field('DurationValue'))||1)};
+      else if(id==='insDurationType'||id==='insDurationValue') {entry.duration={type:field('DurationType'),value:Math.max(1,Number(field('DurationValue'))||1)};if(entry.duration.type==='seconds')entry.colourCues=(entry.colourCues || []).filter(c=>c.at<entry.duration.value);}
       else if(id==='insLoopMode')entry.loopMode=Number(value);
       else if(id==='insSpeed')entry.speed=cueNumber(value,1,.25,4);
       else if(id==='insMuted')entry.muted=value==='true';
@@ -6333,6 +6687,8 @@
     const width = canvas.width, height = canvas.height;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
     if (!source || !source.videoWidth) return;
+    const grade=ColourSettings.normalise(entry.colourGrade);
+    const frame=timelineColourPipeline.render(source,grade,buildFilterString({...PLAYLIST_NEUTRAL_EFFECTS,...entry.effects}),entry._colourTime || 0);
     const mode = VIEW_NAMES.indexOf(entry.view);
     const cols = [1, 2, 3, 2, 4, 3][mode] || 1;
     const rows = [1, 1, 1, 2, 2, 2][mode] || 1;
@@ -6344,17 +6700,33 @@
       const flip = config[position] || '';
       ctx.save(); ctx.translate((col + .5) * tileWidth, (row + .5) * tileHeight);
       ctx.scale(flip.includes('scaleX(-1)') ? -1 : 1, flip.includes('scaleY(-1)') ? -1 : 1);
-      ctx.filter=buildFilterString({...PLAYLIST_NEUTRAL_EFFECTS,...entry.effects});
+      ctx.filter=ColourSettings.active(grade)?'none':buildFilterString({...PLAYLIST_NEUTRAL_EFFECTS,...entry.effects});
       const vw = source.videoWidth, vh = source.videoHeight;
-      VideoFraming.draw(ctx, source, vw, vh, tileWidth, tileHeight, entry.zoom, entry.panX, entry.panY,
+      VideoFraming.draw(ctx, frame, vw, vh, tileWidth, tileHeight, entry.zoom, entry.panX, entry.panY,
         mode <= 0 ? 'contain' : 'cover', -tileWidth / 2, -tileHeight / 2);
       ctx.restore();
     }
   }
+  let timelinePhotosRenderer = null;
+  async function drawTimelinePhotos(value,elapsed,canvas,run){
+    if(!value?.enabled)return;
+    const layer=timelinePhotosRenderer ||= new PhotoLayer();
+    layer.configure({...value,clock:{time:Math.max(0,elapsed),startedAt:Date.now(),playing:false}});
+    const started=performance.now();
+    while(layer.status()){
+      if(run!==timelinePreviewRun)return;
+      if(performance.now()-started>7000)throw new Error(layer.status());
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    if(run===timelinePreviewRun)layer.draw(canvas);
+  }
   async function drawTimelineComposition(source,entry,index,local,canvas,run) {
+    await timelineColourPipeline.prepare(entry.colourGrade,local);
+    if(run!==timelinePreviewRun)return;
     drawTimelineFrame(source,entry,canvas);
     const {active,elapsed}=playlistCueAt(index,local);
-    if(!active || active.effect==='off')return;
+    if(!active)return;
+    if(active.effect==='off'){await drawTimelinePhotos(active.photoLayer,elapsed,canvas,run);return;}
     const primary=['logo','text'].includes(active.effect),object=primary?active:active.logoLayer;
     const scene=primary?6:active.effect==='video'?-1:active.effect==='mirror'?3:active.effect==='camera'?7:Number(active.effect.slice(6));
     const engine=timelineCompositionEngine ||= new VfxEngine(document.createElement('canvas'));
@@ -6379,6 +6751,7 @@
     engine.resize(1,1);
     engine.render(canvas,{enabled:true,scene,baseEnabled:!primary,logoEnabled:!!object,intensity:active.intensity,feedback:active.feedback,motion:active.cameraMotion});
     canvas.getContext('2d').drawImage(engine.canvas,0,0,canvas.width,canvas.height);
+    await drawTimelinePhotos(active.photoLayer,elapsed,canvas,run);
   }
   async function setTimelinePlayhead(seconds, {transitionPreview = true} = {}) {
     if (plPlaying) stopPlaylist();
@@ -6414,6 +6787,8 @@
       if (sought) { video.currentTime = targetTime; await sought; }
       if (run !== timelinePreviewRun) return;
       video.pause();
+      await colourPipeline.prepare(entry.colourGrade,local);
+      if(run!==timelinePreviewRun)return;
       if (!inTransition) {
         timelineOverlay.hidden = true;
         timelineStatus.textContent = 'Clip ' + (segment.index + 1) + ' · ' + formatPlaylistTime(local) + ' into ' + playlistVideoName(entry.video);
@@ -6528,6 +6903,7 @@
     timelineOverlay.hidden = true;
     restoreTimelineVfxPreview();
     if (!plPlaying) plVfxBeforePlaylist = JSON.parse(JSON.stringify(vfxState));
+    if(!plPlaying)plPhotosBeforePlaylist=getPhotoLayerState();
     plPlaying = true;
     renderPlaylistTimeline();
     timelineTime=Math.max(0,Math.min(timelineSegments.at(-1)?.end || 0,seconds));
@@ -6590,6 +6966,7 @@
         return;
       }
     }
+    setColourClock(offset,true);
     if (!pixelHolding) video.play().catch(() => {});
     schedulePlaylistCues(entry, offset);
     videoTransition.start(()=>{
@@ -6633,6 +7010,7 @@
 
   function stopPlaylist() {
     if(plPlaying)timelineTime=playlistPlaybackTime();
+    setColourClock(getColourTime(),false);
     plPlaying = false;
     plEntryReady=false;
     cancelAnimationFrame(plPlayheadFrame);plPlayheadFrame=0;
@@ -6654,6 +7032,7 @@
         motion:plVfxBeforePlaylist.motion,backgroundScene:plVfxBeforePlaylist.backgroundScene });
       plVfxBeforePlaylist = null;
     }
+    if(plPhotosBeforePlaylist){setPhotoLayer(plPhotosBeforePlaylist);plPhotosBeforePlaylist=null;}
     plIndicator.style.display = 'none';
     updatePlaylistPlaybackButton();
     renderPlaylistEntries();
@@ -6802,6 +7181,9 @@
 
   loadPlaylists();
 
+  const requestedTab = new URLSearchParams(location.search).get('tab');
+  if (TABS.includes(requestedTab)) switchTab(requestedTab);
+
   // --- Settings ---
   const browsePaths = { download: '', clips: '' };
   let clipInheritsDownload = true;
@@ -6896,10 +7278,13 @@
     }
   }
 </script>
+<script src="/photo_playback.js"></script>
+<script src="/library_preview.js"></script>
 <script src="/library_catalog.js"></script>
 <script src="/tag_manager.js"></script>
 <script src="/video_cues.js"></script>
 <script src="/remote_control.js"></script>
 <script src="/control_hints.js"></script>
+<script src="/colour_controls.js"></script>
 </body>
 </html>

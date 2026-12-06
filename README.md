@@ -84,7 +84,12 @@ git clone https://github.com/apj72/club_visuals.git
 cd club_visuals
 ```
 
-No Python dependencies beyond the standard library.
+The core server uses the Python standard library. Optional offline mask
+preparation in [Cutout Studio](docs/video-cutouts.md) also needs Pillow:
+`python3 -m pip install -r requirements-cutouts.txt` using the Python environment
+that runs the server. Automatic dancer selection additionally uses the optional
+Apple Silicon MLX worker in a separate Python 3.14 environment; see the Cutout
+Studio guide and `requirements-cutout-mlx.txt`.
 
 ## Usage
 

@@ -1,0 +1,2 @@
+# Local photo import and crop preparation.
+Pillow>=9.1

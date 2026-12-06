@@ -1,0 +1,2 @@
+# Optional Apple Silicon SAM 2.1 mask worker (Python 3.14).
+mlx-sam==0.3.0

@@ -20,11 +20,17 @@
   header.append(make('strong', 'rd-brand', '⅄  CLUB VISUALS'));
   const nav = make('nav', 'rd-nav');
   nav.setAttribute('aria-label', 'Workspaces');
-  const screens = {prepare:'Prepare', builder:'Show Builder', playlist:'Playlists', library:'Library', auto:'Auto Perform', capture:'Capture', settings:'Settings'};
+  const screens = {prepare:'Prepare', builder:'Show Builder', playlist:'Playlists', library:'Library', photos:'Photos', auto:'Auto Perform', capture:'Capture', settings:'Settings'};
   for (const [key, label] of Object.entries(screens)) {
     const button = action(label, () => navigate(key));
     button.dataset.screen = key;
     nav.append(button);
+    if (key === 'prepare') {
+      const cutout = action('Cutout', () => { location.href = '/cutouts'; });
+      cutout.dataset.screen = 'cutout';
+      cutout.title = 'Create and track a reusable subject mask.';
+      nav.append(cutout);
+    }
   }
   header.append(nav);
   // The existing output controls keep their handlers and ownership rules, but
@@ -96,6 +102,18 @@
   downloadAccess.id = 'instagramDownloadAccess';
   downloadAccess.title = 'Open Library’s Instagram downloader. Paste a reel or post URL and download it into your library.';
   libraryToolbar.append(downloadAccess);
+  const cutoutAccess = document.createElement('a');
+  cutoutAccess.id = 'cutoutStudioAccess';
+  cutoutAccess.className = 'rd-cutout-access';
+  cutoutAccess.href = '/cutouts';
+  cutoutAccess.textContent = 'Prepare cutout';
+  cutoutAccess.title = 'Draw and keyframe a video mask, preview it over another background, then prepare a new mixed video for the library.';
+  libraryToolbar.append(cutoutAccess);
+  const photosWorkspace=make('section','rd-photos-workspace');
+  photosWorkspace.id='photosWorkspace';photosWorkspace.hidden=true;
+  const photosFrame=document.createElement('iframe');photosFrame.id='photosFrame';photosFrame.title='Photos workspace';
+  photosFrame.allow='autoplay; fullscreen';photosFrame.allowFullscreen=true;
+  photosWorkspace.append(photosFrame);$('macEditorControls').append(photosWorkspace);
 
 
   const left = document.querySelector('.left-col');
@@ -142,6 +160,8 @@
   transition.append(loopWrapper);
   transition.append($('manualTransitionType').closest('.manual-transition') || $('manualTransitionType').parentElement);
   transition.append(document.querySelector('.speed-control'));
+  const palette = accordion('Colour palette');
+  move('colourPalettePanel', palette);
   const creative = accordion('Colour, VFX & 3D text');
   creative.append(make('p', 'rd-muted', 'Open the existing effect controllers to edit the full set of finishes, reflections, lighting and motion.'));
   ['fxBtn','vfxBtn','cameraMotionBtn','mirrorBtn','logo3dBtn','reflectionLogoBtn','text3dBtn'].forEach(id => move(id, creative));
@@ -415,6 +435,7 @@
     prepare:['Prepare a look','Audition privately, save a layout, add it to a playlist, or send it to the Mac.'],
     playlist:['Build the sequence','Edit the timeline, transitions and timed cues. Save and send are separate actions.'],
     library:['Your video library','Find, arrange and classify your original videos. Selecting a video auditions it privately.'],
+    photos:['Photos','Create photo scenes, play them on their own, or mix them over a video.'],
     auto:['Perform with the music','Use the existing Mac audio engine, curated video pool and 3D text lists.'],
     capture:['Capture this editor','Record a reusable logo video or crop a social clip from the private preview.'],
     settings:['Settings','Choose featured patterns and manage your existing folders, import and playback preferences.']
@@ -422,6 +443,8 @@
   function displayScreen(key) {
     screen = key;
     document.body.dataset.workspace = key;
+    photosWorkspace.hidden=key!=='photos';
+    if(key==='photos'&&!photosFrame.hasAttribute('src'))photosFrame.src='/photos?embedded=1';
     const libraryContext = ['prepare','library','playlist'].includes(key);
     contextHome.hidden = libraryContext;
     (libraryContext ? libraryToolbar : contextHome).prepend(title);
@@ -429,6 +452,7 @@
     heading.title = key === 'playlist' ? 'Drag library videos onto the playlist timeline.' : titles[key][1];
     description.textContent = titles[key][1];
     downloadAccess.hidden = key !== 'library';
+    cutoutAccess.hidden = key !== 'library';
     nav.querySelectorAll('button').forEach(button => {
       button.classList.toggle('selected', button.dataset.screen === key);
       if (button.dataset.screen === key) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');

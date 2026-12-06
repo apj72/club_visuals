@@ -198,6 +198,17 @@ refresh editor/output windows once after installing this update.
 - **Library:** original search, combined category/review filters and sorting,
   ordering, tags, deletion and add-to-playlist actions. Classification manager
   retains bulk editing, tag usage and undo. Tag review has its independent video.
+  Double-click a video (or choose **Pop out**) to play the original in a separate
+  window with its own controls. Playback starts muted; use the player to enable
+  sound. Each card and pop-out shows the full file path. **Open in Finder** selects
+  the source file on the server Mac, including when controlling it from an iPad.
+- **Photos:** its own workspace for original photos, multiple named coordinate
+  selections, surface wraps, chrome reflections and scenes with up to 24 mixed
+  cubes, spheres, donuts, cylinders and capsules. Photo selectors show searchable
+  selection thumbnails. Selections store coordinates with the original and create no
+  cropped photo files. Play Photos independently or mix it transparently over
+  video, with its own opacity, transport, recording and saved scenes. Video and
+  VFX keep their own controls. See the [Photos guide](../docs/graff-photos.md).
 - **Auto Perform:** existing audio device, profile/pool, holds, beat actions,
   curation, named text lists and decision log.
 - **Capture:** shared Instagram/Facebook crop/loop/transition/export controls, with
@@ -244,6 +255,8 @@ python3 -m unittest discover -s ui-redesign -p 'test_*.py' -q
 python3 -m unittest test_remote_control.py -q
 node --check ui-redesign/presentation.js
 python3 ui-redesign/check_library.py
+python3 ui-redesign/check_library_preview.py
+python3 ui-redesign/check_photos_workspace.py
 python3 ui-redesign/check_video_cues.py
 python3 ui-redesign/check_chrome_motion.py
 python3 ui-redesign/check_logo_portrait.py

@@ -95,6 +95,16 @@ html.redesign {overflow:hidden;height:100%}
 .redesign body[data-workspace=library] .rd-instagram-download[open] {display:block}
 .redesign .rd-instagram-download .header {margin:0;padding:12px 0 0;border:0}
 .redesign .rd-instagram-download .header h1::after {content:none}
+.redesign .bulk-instagram-download {border-color:var(--rd-line);margin-top:14px;padding-top:12px}
+.redesign .bulk-instagram-download label {color:var(--rd-muted);font-size:12px}
+.redesign .bulk-instagram-download textarea {width:100%;min-height:128px;resize:vertical;background:#111814;color:var(--rd-text);border:1px solid var(--rd-line);border-radius:7px;padding:10px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.redesign .bulk-instagram-actions {display:flex;align-items:center;gap:12px;margin-top:8px}
+.redesign .bulk-instagram-actions span {color:var(--rd-muted);font-size:12px}
+.redesign #bulkInstagramResults {max-height:220px;overflow:auto;padding-left:24px;margin-top:8px;font-size:12px;color:var(--rd-muted)}
+.redesign #bulkInstagramResults li {padding:3px 0;overflow-wrap:anywhere}
+.redesign #bulkInstagramResults li[data-state=done] {color:#76e5ca}
+.redesign #bulkInstagramResults li[data-state=error] {color:#ff9d9d}
+.redesign #bulkInstagramResults li[data-state=skipped],.redesign #bulkInstagramResults li[data-state=pending] {color:#d8c58c}
 .redesign .auto-perform-panel {display:none;max-width:none;margin:0;overflow:auto;flex:1;min-height:0;background:var(--rd-panel);border-color:var(--rd-line);padding:20px}
 .redesign .auto-perform-controls {gap:14px;margin:20px 0}
 .redesign .auto-perform-status {padding:18px 0;gap:18px}
@@ -263,3 +273,5 @@ html.redesign {overflow:hidden;height:100%}
 
 .redesign .video-cue-panel {padding:0;margin:0;border:0}
 .redesign .video-cue-panel h3 {display:none}
+.rd-cutout-access{display:inline-flex;align-items:center;padding:9px 12px;min-height:36px;border:1px solid #41564b;border-radius:6px;color:var(--rd-text,#edf4ef);font-size:12px;text-decoration:none;white-space:nowrap}.rd-cutout-access:hover{border-color:#62d5b0;background:#223e31}.rd-cutout-access[hidden]{display:none!important}
+.rd-photos-workspace{flex:1;min-height:0;overflow:hidden}.rd-photos-workspace[hidden]{display:none!important}.rd-photos-workspace iframe{display:block;width:100%;height:calc(100dvh - 90px);min-height:400px;border:0;background:#0c110e}.redesign body[data-workspace=photos] .main-layout{display:none!important}.redesign body[data-workspace=photos] .rd-workspace-context{display:none}

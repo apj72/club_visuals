@@ -15,7 +15,7 @@
   window.addEventListener('pagehide', () => activePreview?.close());
   // Authoring previews own their media, clock and WebGL context. They never use
   // the playout setters or broadcast commands to the resident Mac engine.
-  function mountPreview(parent, {getSettings, getCue, getVideo, getVideos, onClock}) {
+  function mountPreview(parent, {getSettings, getCue, getVideo, getVideos, getColour, onClock}) {
     const root = document.createElement('section'); root.className = 'lm-preview';
     root.innerHTML = `<button type="button" data-preview="open">Preview this effect</button>
       <div data-preview="panel" hidden>
@@ -29,7 +29,7 @@
       </div>`;
     parent.prepend(root);
     const $ = name => root.querySelector(`[data-preview="${name}"]`);
-    let engine, reflection, background, canvas, source, raf, running = false, time = 0, startedAt = 0, lastFrame = 0;
+    let engine, reflection, background, canvas, source, colourPipeline, raf, running = false, time = 0, startedAt = 0, lastFrame = 0;
     let logoClock = {time:0,startedAt:Date.now(),playing:false}, lastSettings = '', lastReflection = '', lastCue = '', opened = false;
     const seconds = () => time + (running ? (performance.now() - startedAt) / 1000 : 0);
     const publishClock = () => onClock({...logoClock});
@@ -62,7 +62,7 @@
       if (!opened) return;
       opened = false; cancelAnimationFrame(raf); running = false;
       background.onloadeddata = background.onerror = null; background.pause(); background.removeAttribute('src'); background.load();
-      reflection.dispose(); engine?.dispose(); engine = reflection = background = null;
+      reflection.dispose(); colourPipeline?.dispose(); colourPipeline=null; engine?.dispose(); engine = reflection = background = null;
       logoClock = {time:0,startedAt:Date.now(),playing:false}; publishClock();
       $('panel').hidden = true; $('open').textContent = 'Preview this effect';
       if (activePreview === api) activePreview = null;
@@ -79,7 +79,9 @@
         const ctx = source.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0,0,source.width,source.height);
         if (background.readyState >= 2) {
           const scale = Math.max(source.width/background.videoWidth,source.height/background.videoHeight);
-          ctx.drawImage(background,(source.width-background.videoWidth*scale)/2,(source.height-background.videoHeight*scale)/2,background.videoWidth*scale,background.videoHeight*scale);
+          const grade=getColour?.() ?? (typeof currentColourGrade!=='undefined'?currentColourGrade:null);
+          const frame=colourPipeline?colourPipeline.render(background,ColourSettings.normalise(grade),'none',elapsed,running):background;
+          ctx.drawImage(frame,(source.width-background.videoWidth*scale)/2,(source.height-background.videoHeight*scale)/2,background.videoWidth*scale,background.videoHeight*scale);
         }
         const cue = normalisePlaylistCue(getCue?.() || {...settings,effect:settings.kind==='text'?'text':'logo'});
         const primary = ['logo','text'].includes(cue.effect);
@@ -107,6 +109,7 @@
       const oldCanvas=root.querySelector('canvas'); canvas=document.createElement('canvas'); canvas.setAttribute('aria-label','Saved effect preview'); oldCanvas.replaceWith(canvas);
       source=document.createElement('canvas'); background=document.createElement('video'); background.muted=true; background.playsInline=true; background.loop=true;
       reflection=new ReflectionVideo();
+      if(typeof ColourPipeline!=='undefined')colourPipeline=new ColourPipeline();
       background.onloadeddata=()=>{seekMedia();if(running)background.play().catch(()=>{});};
       background.onerror=()=>{};
       try { engine=new VfxEngine(canvas); loadSource(); seekMedia(); raf=requestAnimationFrame(draw); }
@@ -126,7 +129,7 @@
     return api;
   }
   function mount(parent, {settings = {}, onChange, onTransport, showOrientation = true, showAppearance = false, showReflection = false, showText = true,
-    showPreview = false, getPreviewCue, getPreviewVideo,
+    showPreview = false, getPreviewCue, getPreviewVideo, getPreviewColour,
     getVideos = () => window.listReflectionVideos?.() || [], reloadVideos = () => window.reloadLibrary?.()} = {}) {
     const sourceSettings = value => showReflection ? ReflectionVideo.normalise(value) : (value || {filename:'',speed:1});
     let state = {...settings, animation: VfxEngine.normaliseAnimation(settings.animation), snake: VfxEngine.normaliseSnake(settings.snake), fly: VfxEngine.normaliseFly(settings.fly),reflectionSource:sourceSettings(settings.reflectionSource)};
@@ -254,7 +257,7 @@
       catch(error){reflectionStatus.textContent=error.message;}
       finally{button.disabled=false;}
     };
-    const preview = showPreview ? mountPreview(root, {getSettings:()=>state,getCue:getPreviewCue,getVideo:getPreviewVideo,getVideos,onClock:clock=>{state.animationClock=clock;drawMarker();}}) : null;
+    const preview = showPreview ? mountPreview(root, {getSettings:()=>state,getCue:getPreviewCue,getVideo:getPreviewVideo,getVideos,getColour:getPreviewColour,onClock:clock=>{state.animationClock=clock;drawMarker();}}) : null;
     const libraryChanged = () => { refreshReflectionChoices(); preview?.refreshSources(); };
     window.addEventListener('club-library-changed',libraryChanged);
     for (const button of root.querySelectorAll('[data-transport]')) {

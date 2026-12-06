@@ -8,7 +8,7 @@
   const number = (v, fallback, min, max) => Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
   function settings(value = {}) {
     value = value && typeof value === 'object' ? value : {};
-    return {mode: ['video', 'glow', 'distort'].includes(value.mode) ? value.mode : 'video',
+    return {mode: ['video', 'silhouette', 'glow', 'distort'].includes(value.mode) ? value.mode : 'video',
       threshold: number(value.threshold, .08, .01, .5), gain: number(value.gain, 4, 1, 12),
       delay: number(value.delay, .2, .05, 2), trails: number(value.trails, .4, 0, 3),
       strength: number(value.strength, 1, 0, 2), mirror: value.mirror !== false,

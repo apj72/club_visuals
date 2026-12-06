@@ -54,7 +54,8 @@
 <p id="cameraStatus" class="status" role="status">Camera disconnected.</p>
 <canvas id="cameraMaskPreview" width="160" height="90" aria-label="Extracted camera movement"></canvas>
 <div class="meter"><div id="cameraMotionFill"></div></div>
-<label><span>Motion look</span><select id="cameraMode" onchange="sendCameraSettings()"><option value="video">Video-filled movement on black</option><option value="glow">Motion glow over video</option><option value="distort">Motion-driven distortion</option></select></label>
+<label><span>Motion look</span><select id="cameraMode" onchange="sendCameraSettings()"><option value="video">Reveal video through movement · black outside</option><option value="silhouette">Black silhouettes over the video</option><option value="glow">Motion glow over video</option><option value="distort">Motion-driven distortion</option></select></label>
+<p class="hint">Reveal shows the playing video only where movement is detected. Silhouette keeps the video visible and darkens detected moving shapes to black.</p>
 <label><span>Noise threshold <output id="cameraThresholdValue">8%</output></span><input id="cameraThreshold" type="range" min="1" max="50" value="8" oninput="sendCameraSettings()"></label>
 <label><span>Movement sensitivity <output id="cameraGainValue">4.0x</output></span><input id="cameraGain" type="range" min="1" max="12" step="0.1" value="4" oninput="sendCameraSettings()"></label>
 <label><span>Frame comparison delay <output id="cameraDelayValue">200 ms</output></span><input id="cameraDelay" type="range" min="50" max="2000" step="50" value="200" oninput="sendCameraSettings()"></label>
@@ -63,7 +64,7 @@
 <label><span><input id="cameraMirror" type="checkbox" checked onchange="sendCameraSettings()"> Mirror camera movement</span></label>
 <label><span><input id="cameraCompensate" type="checkbox" checked onchange="sendCameraSettings()"> Suppress uniform lighting changes</span></label>
 <div class="row"><button id="cameraUse" onclick="useCameraEffect()">Use camera effect</button><button id="cameraReset" onclick="resetCameraMotion()">Reset motion history</button></div>
-<p class="hint">The monitor shows movement only. Longer delays pick up slower movement; raise the threshold to reject camera noise. This detects changing pixels, rather than tracking whole people. Feedback trails above apply to other scenes; use Motion trails here.</p>
+<p class="hint">The monitor shows movement only. Longer delays pick up slower movement; raise the threshold to reject camera noise. These modes use a live movement mask, not person recognition or a permanent body track. Feedback trails above apply to other scenes; use Motion trails here.</p>
 </details>
 <section class="shape-controls" id="shapeControls">
   <h2>Mirror sculpture · legacy saved effect</h2>
@@ -125,10 +126,11 @@
 <p class="status" id="audioStatus">The selected microphone or USB input is analysed only. Video audio does not drive VFX.</p>
 <div class="disconnected" id="disconnected">Main window disconnected. Reopen VFX from the player.</div>
 <script src="/effect_catalog.js"></script>
+<script src="/photo_scene.js"></script>
 <script src="/vfx_engine.js"></script>
 <script src="/logo_motion_controls.js"></script>
 <script>
-  window.CLUB_VISUALS_VFX_UI_VERSION = 17;
+  window.CLUB_VISUALS_VFX_UI_VERSION = 21;
   let editorWindow = null, editorOwner = null;
   let enabled = false;
   let audioConnected = false;
@@ -350,7 +352,9 @@
     clearTimeout(logoTextTimer);
     updateLogo3dLabels();
     if (connectedEditor()) editorWindow.setVfxLogo3d({
-      kind: $('logo3dKind').value, orientation: $('logo3dOrientation').value, text: $('logo3dText').value, axis: $('logo3dAxis').value,
+      kind: $('logo3dKind').value === 'text' ? 'text' : 'logo',
+      photoScene: VfxEngine.normalisePhotoScene(), photoSource: VfxEngine.normalisePhoto(),
+      orientation: $('logo3dOrientation').value, text: $('logo3dText').value, axis: $('logo3dAxis').value,
       font: $('logo3dFont').value, skin: $('logo3dSkin').value, quality: $('logo3dQuality').value,
       bevel: Number($('logo3dBevel').value), roughness: Number($('logo3dRoughness').value),
       reflection: Number($('logo3dReflection').value), environment: Number($('logo3dEnvironment').value), exposure: Number($('logo3dExposure').value),

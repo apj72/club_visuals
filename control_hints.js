@@ -111,7 +111,7 @@
     cameraConnect:'Connect or disconnect the selected physical camera. Connecting asks the browser for camera permission.',
     cameraRefresh:'Refresh the list of available camera devices.',
     cameraDevice:'Choose which camera supplies the movement input.',
-    cameraMode:'Use movement as a video-filled mask, a glow over the video, or local distortion.',
+    cameraMode:'Reveal the playing video through detected movement against black, darken moving shapes into black silhouettes over the video, add a movement glow, or distort the image.',
     cameraUse:'Enable the camera-motion video effect using the current movement settings.',
     cameraReset:'Clear previous comparison frames and trails to begin detecting movement afresh.',
     audioDevice:'Choose the microphone or audio input used to react to music.',

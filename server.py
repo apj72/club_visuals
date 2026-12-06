@@ -7,6 +7,7 @@ import math
 import os
 import re
 import subprocess
+import sys
 import time
 import urllib.parse
 import threading
@@ -21,6 +22,12 @@ from network_links import ipad_links
 import instagram_auth
 from capture_library import list_captures, import_capture
 from editor_routes import EditorRoutesMixin
+from colour_settings import ColourPalettes, validate_grade, validate_entry_colours, validate_clock
+from cutout_assets import CutoutAssets
+from cutout_routes import CutoutRoutesMixin
+from show_library import LibraryConflict
+from photo_library import PhotoLibrary
+from photo_routes import PhotoRoutesMixin
 
 
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
@@ -53,6 +60,8 @@ CONTROL_SESSION = {'owner': None, 'seen': 0, 'revoked': set()}
 MAC_OUTPUT = MacOutput(BASE_DIR, PORT)
 LIBRARY_CATALOG = LibraryCatalog(BASE_DIR / 'library_catalog.json')
 VIDEO_CUES = VideoCues(BASE_DIR / 'video_cues')
+COLOUR_PALETTES = ColourPalettes(BASE_DIR / 'colour_palettes.json')
+PHOTOS = PhotoLibrary(BASE_DIR / 'photos')
 
 
 def control_status():
@@ -129,6 +138,18 @@ def resolve_video_path(filename):
     return get_download_dir() / safe_name
 
 
+def library_video_path(filename):
+    """Accept only a source-library filename, never an arbitrary filesystem path."""
+    if (not isinstance(filename, str) or not filename or '\x00' in filename
+            or Path(filename).name != filename or '/' in filename or '\\' in filename
+            or not filename.endswith('.mp4') or filename.startswith(('instagram_', 'facebook_'))):
+        raise ValueError('Choose a video in the library')
+    path = get_download_dir() / filename
+    if not path.is_file():
+        raise FileNotFoundError('Video no longer exists in the library. Reload the library.')
+    return path.resolve()
+
+
 def video_preset_path(filename):
     safe_name = Path(filename).name
     digest = hashlib.sha256(safe_name.encode("utf-8")).hexdigest()
@@ -149,6 +170,7 @@ def find_working_ffmpeg():
 
 LOOP_TRANSITIONS = {"fade", "dissolve", "wipeleft", "wiperight", "slideleft", "slideright", "pixelize", "circleopen"}
 PREVIEW_CACHE = PreviewCache(BASE_DIR / '.runtime' / 'ipad-previews', find_working_ffmpeg)
+CUTOUTS = CutoutAssets(BASE_DIR / 'cutouts', resolve_video_path, find_working_ffmpeg)
 
 
 def instagram_conversion_args(path, duration, transition="none", transition_duration=0):
@@ -224,6 +246,12 @@ class BaseHandler(BaseHTTPRequestHandler):
             self.serve_effects()
         elif self.path == "/vfx":
             self.serve_vfx_controller()
+        elif self.path in ('/colour_settings.js', '/colour_field_video.js', '/colour_pipeline.js', '/colour_controls.js'):
+            self.serve_javascript(self.path[1:])
+        elif self.path == '/colour_controls.css':
+            self.send_asset((BASE_DIR / 'colour_controls.css').read_bytes(), 'text/css')
+        elif self.path == '/api/colour-palettes':
+            self.send_json_response(COLOUR_PALETTES.read())
         elif self.path == "/effect_catalog.js":
             self.serve_javascript("effect_catalog.js")
         elif self.path == "/vfx_engine.js":
@@ -238,6 +266,21 @@ class BaseHandler(BaseHTTPRequestHandler):
             self.serve_javascript("remote_control.js")
         elif self.path == '/library_catalog.js':
             self.serve_javascript('library_catalog.js')
+        elif self.path == '/library_preview.js':
+            self.serve_javascript('library_preview.js')
+        elif urllib.parse.urlsplit(self.path).path == '/library-preview':
+            self.send_asset((BASE_DIR / 'library_preview.html').read_bytes(), 'text/html; charset=utf-8')
+        elif urllib.parse.urlsplit(self.path).path == '/api/library/video':
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                filename = query.get('filename', [''])[0]
+                path = library_video_path(filename)
+                self.send_json_response({'filename': filename, 'path': str(path),
+                                         'finder_available': sys.platform == 'darwin'})
+            except ValueError as error:
+                self.send_catalog_error(400, str(error))
+            except FileNotFoundError as error:
+                self.send_catalog_error(404, str(error))
         elif self.path == '/tag_manager.js':
             self.serve_javascript('tag_manager.js')
         elif self.path == '/api/ipad-links':
@@ -314,7 +357,22 @@ class BaseHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path == '/api/library/import-capture':
+        if self.path == '/api/colour-palettes':
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                if not 0 < length <= 500_000:
+                    raise ValueError('Invalid palette library size')
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict):
+                    raise ValueError('Invalid palette library')
+                self.send_json_response(COLOUR_PALETTES.save(payload))
+            except LibraryConflict as error:
+                self.send_catalog_error(409, str(error))
+            except (ValueError, TypeError) as error:
+                self.send_catalog_error(400, str(error))
+            except OSError:
+                self.send_catalog_error(500, 'Could not save colour palettes')
+        elif self.path == '/api/library/import-capture':
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
                 if not isinstance(data, dict):
@@ -388,6 +446,8 @@ class BaseHandler(BaseHTTPRequestHandler):
             self.update_config()
         elif self.path == "/api/library-order":
             self.save_library_order()
+        elif self.path == '/api/library/reveal':
+            self.reveal_library_video()
         elif self.path == "/api/convert":
             self.handle_convert()
         elif self.path.startswith("/api/playlist/"):
@@ -628,6 +688,15 @@ class BaseHandler(BaseHTTPRequestHandler):
     def update_state(self):
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length))
+        if data.get('type') in ('setColourGrade', 'colourClock'):
+            try:
+                if data['type'] == 'setColourGrade':
+                    data['grade'] = validate_grade(data.get('grade'))
+                if 'clock' in data or data['type'] == 'colourClock':
+                    data['clock'] = validate_clock(data.get('clock'))
+            except (ValueError, TypeError) as error:
+                self.send_catalog_error(400, str(error))
+                return
         if data.get('type') == 'cameraMotionFrame':
             image = data.get('image')
             if (not isinstance(data.get('sourceId'), str) or not re.fullmatch(r'[A-Za-z0-9._:-]{1,100}', data['sourceId'])
@@ -696,7 +765,7 @@ class BaseHandler(BaseHTTPRequestHandler):
                 return
         length = max(0, end - start + 1)
         self.send_response(206 if byte_range else 200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", "video/webm" if str(filepath).lower().endswith('.webm') else "video/mp4")
         self.send_header("Content-Length", str(length))
         self.send_header("Accept-Ranges", "bytes")
         if byte_range:
@@ -729,6 +798,8 @@ class BaseHandler(BaseHTTPRequestHandler):
             stat = f.stat()
             entry = {
                 "filename": f.name,
+                "path": str(f.resolve()),
+                "finder_available": sys.platform == 'darwin',
                 "size": stat.st_size,
                 "modified": stat.st_mtime,
                 "catalog": catalogue.get(f.name, {}),
@@ -742,6 +813,28 @@ class BaseHandler(BaseHTTPRequestHandler):
                     pass
             videos.append(entry)
         self.send_json_response(videos)
+
+    def reveal_library_video(self):
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            if not 0 < length <= 8192:
+                raise ValueError('Invalid video request')
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError('Invalid video request')
+            path = library_video_path(payload.get('filename'))
+            if sys.platform != 'darwin':
+                self.send_catalog_error(501, 'Open in Finder is available when the server runs on a Mac.')
+                return
+            subprocess.run(['/usr/bin/open', '-R', str(path)], check=True,
+                           capture_output=True, timeout=5)
+            self.send_json_response({'ok': True})
+        except (ValueError, TypeError) as error:
+            self.send_catalog_error(400, str(error))
+        except FileNotFoundError as error:
+            self.send_catalog_error(404, str(error))
+        except (OSError, subprocess.SubprocessError):
+            self.send_catalog_error(500, 'Could not reveal the video in Finder. Try again on the Mac.')
 
     def save_library_order(self):
         try:
@@ -857,7 +950,21 @@ class BaseHandler(BaseHTTPRequestHandler):
         slug = urllib.parse.unquote(self.path[len("/api/playlist/"):])
         safe = Path(slug).name
         length = int(self.headers.get("Content-Length", 0))
-        data = json.loads(self.rfile.read(length))
+        try:
+            if not 0 < length <= 4_000_000:
+                raise ValueError('Playlist must be under 4 MB')
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict) or not isinstance(data.get('entries'), list):
+                raise ValueError('Invalid playlist')
+            for entry in data['entries']:
+                if not isinstance(entry, dict):
+                    raise ValueError('Invalid playlist entry')
+                duration = entry.get('duration', {})
+                seconds = duration.get('value', 86400) if duration.get('type') == 'seconds' else 86400
+                validate_entry_colours(entry, seconds)
+        except (ValueError, TypeError) as error:
+            self.send_catalog_error(400, str(error))
+            return
         PLAYLIST_DIR.mkdir(exist_ok=True)
         (PLAYLIST_DIR / f"{safe}.json").write_text(json.dumps(data, indent=2))
         self.send_json_response({"ok": True})
@@ -901,7 +1008,7 @@ class BaseHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Video not found")
             return
         length = int(self.headers.get("Content-Length", 0))
-        if length < 1 or length > 100_000:
+        if length < 1 or length > 2_000_000:
             self.send_error(400, "Invalid preset data")
             return
         try:
@@ -937,6 +1044,8 @@ class BaseHandler(BaseHTTPRequestHandler):
                                   "speed": speed, "zoom": zoom, "panX": pan_x, "panY": pan_y})
                 if preset.get('sourceRange') is not None:
                     validated[-1]['sourceRange'] = validate_range(preset['sourceRange'])
+                if preset.get('colourGrade') is not None:
+                    validated[-1]['colourGrade'] = validate_grade(preset['colourGrade'])
         except (KeyError, TypeError, ValueError, json.JSONDecodeError):
             self.send_error(400, "Invalid preset data")
             return
@@ -1177,7 +1286,7 @@ class BaseHandler(BaseHTTPRequestHandler):
             "instagram_4x5", "instagram_9x16", "instagram_1x1",
             "facebook_4x5", "facebook_16x9", "facebook_9x16", "facebook_1x1",
         }
-        reusable_render = profile in {'logo_render_9x16', 'logo_render_16x9', 'logo_render_1x1'}
+        reusable_render = profile in {'logo_render_9x16', 'logo_render_16x9', 'logo_render_1x1', 'photo_render_9x16', 'photo_render_16x9', 'photo_render_1x1'}
         clip_capture = social_capture or reusable_render
         dl = get_instagram_clip_dir() if social_capture else get_download_dir()
         dl.mkdir(parents=True, exist_ok=True)
@@ -1248,8 +1357,17 @@ class BaseHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-class Handler(EditorRoutesMixin, BaseHandler):
+class Handler(PhotoRoutesMixin, CutoutRoutesMixin, EditorRoutesMixin, BaseHandler):
     """Complete application, including the default editor and Show Builder."""
+
+    def get_cutouts(self):
+        return CUTOUTS
+
+    def get_photos(self):
+        return PHOTOS
+
+    def get_cutout_library(self):
+        return get_download_dir()
 
 
 def main(handler=Handler):

@@ -81,6 +81,8 @@
   .video-wrap.zoomed-out .video-stage > .video-clone { display: block; }
   .video-stage { background: #000; }
   .video-stage video { background: transparent; object-fit: contain; }
+  #cutoutOverlayCanvas {display:none;position:absolute;inset:0;z-index:9;width:100%;height:100%;pointer-events:none}
+  .cutout-overlay-active #cutoutOverlayCanvas {display:block}
 </style>
 </head>
 <body>
@@ -96,20 +98,30 @@
   <div class="video-stage" id="videoStage">
     <video id="video" playsinline muted loop></video>
     <canvas id="vfxCanvas" aria-label="Live VFX output"></canvas>
+    <canvas id="cutoutOverlayCanvas" aria-label="Transparent cutout overlay"></canvas>
   </div>
   <div class="caption-overlay" id="captionOverlay"></div>
 </div>
 
+<script src="/photo_scene.js"></script>
 <script src="/vfx_engine.js"></script>
+<script src="/photo_layer.js"></script>
 <script src="/camera_motion.js"></script>
 <script src="/reflection_video.js"></script>
 <script src="/transition_engine.js"></script>
 <script src="/source_range.js"></script>
 <script src="/video_framing.js"></script>
+<script src="/colour_settings.js"></script>
+<script src="/colour_field_video.js"></script>
+<script src="/colour_pipeline.js"></script>
 <script>
   const videoStage = document.getElementById('videoStage');
   const videoWrap = document.getElementById('videoWrap');
   const video = document.getElementById('video');
+  const cutoutOverlayVideo = document.createElement('video');
+  cutoutOverlayVideo.muted=true;cutoutOverlayVideo.loop=true;cutoutOverlayVideo.playsInline=true;cutoutOverlayVideo.preload='auto';
+  const cutoutOverlayCanvas=document.getElementById('cutoutOverlayCanvas');
+  let cutoutOverlayLayout='single';
   const captionOverlay = document.getElementById('captionOverlay');
 
   const cameraMotion = new CameraMotion.Input({getSettings: () => vfxState.motion, getSourceId: () => vfxState.motion?.sourceId});
@@ -125,6 +137,13 @@
   let outputSeek = null;
   let pixelHolding = false;
   let currentOutputEffects = null;
+  let currentColourGrade = ColourSettings.normalise();
+  const colourPipeline = new ColourPipeline();
+  let colourClock={time:0,startedAt:Date.now(),playing:false};
+  const getColourTime=()=>ColourSettings.clockTime(colourClock);
+  let colourRenderTime=null;
+  const renderColourTime=()=>colourRenderTime ?? getColourTime();
+  function setColourClock(value){colourClock={time:Math.max(0,Number.isFinite(value?.time)?value.time:0),startedAt:Number.isFinite(value?.startedAt)?value.startedAt:Date.now(),playing:value?.playing===true};}
   let tileZoom = 1.0;
   let tilePanX = 0;
   let tilePanY = 0;
@@ -146,6 +165,7 @@
     context.fillRect(0, 0, snapshot.width, snapshot.height);
     if (videoWrap.classList.contains('vfx-active') && vfxCanvas.width) {
       context.drawImage(vfxCanvas, 0, 0, snapshot.width, snapshot.height);
+      drawCutoutOverlay(snapshot,context);
       return snapshot;
     }
     for (const element of [video, ...clones]) {
@@ -172,6 +192,7 @@
       else context.drawImage(element, -dw / 2, -dh / 2, dw, dh);
       context.restore();
     }
+    drawCutoutOverlay(snapshot,context);
     return snapshot;
   }
   const videoTransition = createTransitionController(videoStage,
@@ -234,15 +255,17 @@
   }
 
   function drawZoomedTile(ctx, vw, vh, cw, ch) {
-    ctx.save(); ctx.filter = video.style.filter || 'none';
-    VideoFraming.draw(ctx, video, vw, vh, cw, ch, tileZoom, tilePanX, tilePanY, viewMode === 0 ? 'contain' : 'cover');
+    const frame = colourPipeline.render(video,currentColourGrade,video.style.filter || 'none',renderColourTime(),colourClock.playing);
+    ctx.save(); ctx.filter = ColourSettings.active(currentColourGrade) ? 'none' : video.style.filter || 'none';
+    VideoFraming.draw(ctx, frame, vw, vh, cw, ch, tileZoom, tilePanX, tilePanY, viewMode === 0 ? 'contain' : 'cover');
     ctx.restore();
   }
 
   function startRenderLoop() {
     stopRenderLoop();
     function draw() {
-      if (clones.length === 0 && !trailsEnabled && !vfxState.enabled) return;
+      if (clones.length === 0 && !trailsEnabled && !vfxState.enabled && (!cutoutOverlayVideo.src||cutoutOverlayVideo.paused)) { rafId=null; return; }
+      colourRenderTime=getColourTime();
       const vw = video.videoWidth, vh = video.videoHeight;
       if (vw && vh) {
         clones.forEach(c => {
@@ -260,11 +283,26 @@
           drawZoomedTile(ctx, vw, vh, cw, ch);
         });
         if (vfxState.enabled) renderOutputVfx();
+        drawCutoutOverlay();
       }
+      colourRenderTime=null;
       rafId = requestAnimationFrame(draw);
     }
     rafId = requestAnimationFrame(draw);
   }
+
+  function drawCutoutOverlay(target=cutoutOverlayCanvas,context=target.getContext('2d')) {
+    if(!target||!context)return;
+    const width=target.width,height=target.height;
+    if(target===cutoutOverlayCanvas){const rect=videoStage.getBoundingClientRect();const w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height));if(target.width!==w)target.width=w;if(target.height!==h)target.height=h;}
+    context.clearRect(0,0,target.width,target.height);
+    if(!cutoutOverlayVideo.src||cutoutOverlayVideo.readyState<2||!cutoutOverlayVideo.videoWidth)return;
+    const grids={single:[1,1],dual:[2,1],triple:[3,1],quad:[2,2],six:[3,2],octo:[4,2]},[cols,rows]=grids[cutoutOverlayLayout]||grids.single;
+    const tw=target.width/cols,th=target.height/rows;
+    for(let i=0;i<cols*rows;i++){const x=i%cols*tw,y=Math.floor(i/cols)*th;context.save();context.beginPath();context.rect(x,y,tw,th);context.clip();VideoFraming.draw(context,cutoutOverlayVideo,cutoutOverlayVideo.videoWidth,cutoutOverlayVideo.videoHeight,tw,th,1,0,0,cutoutOverlayLayout==='single'?'contain':'cover',x,y);context.restore();}
+  }
+  video.addEventListener('play',()=>{if(cutoutOverlayVideo.src){cutoutOverlayVideo.play().catch(()=>{});if(!rafId)startRenderLoop();}});
+  video.addEventListener('pause',()=>cutoutOverlayVideo.pause());
 
   function stopRenderLoop() {
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
@@ -272,11 +310,14 @@
 
   function updateSingleFraming() {
     const smaller = viewMode === 0 && tileZoom < 1;
-    videoWrap.classList.toggle('zoomed-out',smaller);
+    const canvasNeeded=smaller || trailsEnabled || ColourSettings.active(currentColourGrade);
+    videoWrap.classList.toggle('zoomed-out',viewMode===0 && canvasNeeded);
     if (viewMode !== 0) return;
-    if (smaller && video.src && !clones.length) { buildClones(0); return; }
-    if (!smaller && clones.length) { destroyClones(); if (vfxState.enabled) startRenderLoop(); }
-    video.style.transform = smaller ? '' : VideoFraming.transform(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, tileZoom, tilePanX, tilePanY);
+    if (canvasNeeded && video.src && !clones.length) { buildClones(0); return; }
+    if (!canvasNeeded && clones.length) { destroyClones(); if (vfxState.enabled) startRenderLoop(); }
+    const orientation=CONFIGS[configIdx]?.[0] || '';
+    video.style.transform = [orientation,smaller?'':VideoFraming.transform(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, tileZoom, tilePanX, tilePanY)].filter(Boolean).join(' ');
+    if(clones[0])clones[0].style.transform=orientation;
   }
   new ResizeObserver(updateSingleFraming).observe(videoStage);
   video.addEventListener('loadedmetadata', updateSingleFraming);
@@ -388,6 +429,7 @@
       vfxSource.height = height;
     }
     const vw = video.videoWidth, vh = video.videoHeight;
+    const frame=colourPipeline.render(video,currentColourGrade,video.style.filter || 'none',renderColourTime(),colourClock.playing);
     const cw = vfxSource.width, ch = vfxSource.height;
     vfxSourceCtx.fillStyle = '#000';
     vfxSourceCtx.fillRect(0, 0, cw, ch);
@@ -405,12 +447,12 @@
         vfxSourceCtx.translate((col + 0.5) * tileW, (row + 0.5) * tileH);
         vfxSourceCtx.scale(transform.includes('scaleX(-1)') ? -1 : 1,
           transform.includes('scaleY(-1)') ? -1 : 1);
-        vfxSourceCtx.filter = video.style.filter || 'none';
+        vfxSourceCtx.filter = ColourSettings.active(currentColourGrade) ? 'none' : video.style.filter || 'none';
         if (trailsEnabled && clones[index] && clones[index].width) {
           vfxSourceCtx.filter = 'none';
           vfxSourceCtx.drawImage(clones[index], -tileW / 2, -tileH / 2, tileW, tileH);
         } else {
-          VideoFraming.draw(vfxSourceCtx, video, vw, vh, tileW, tileH, tileZoom, tilePanX, tilePanY,
+          VideoFraming.draw(vfxSourceCtx, frame, vw, vh, tileW, tileH, tileZoom, tilePanX, tilePanY,
             viewMode === 0 ? 'contain' : 'cover', -tileW / 2, -tileH / 2);
         }
         vfxSourceCtx.restore();
@@ -474,15 +516,25 @@
         video.play().catch(() => {});
         break;
       case 'play':
+        setColourClock({time:getColourTime(),playing:true});
         outputWantsPlay = true;
         if (!pixelHolding) video.play().catch(() => {});
         break;
       case 'pause':
+        setColourClock({time:getColourTime(),playing:false});
         outputWantsPlay = false;
         video.pause();
         break;
       case 'setView':
         setViewModeTo(cmd.mode);
+        break;
+      case 'setCutoutOverlay':
+        cutoutOverlayVideo.pause();cutoutOverlayVideo.removeAttribute('src');cutoutOverlayVideo.load();
+        if(cmd.enabled&&cmd.id&&cmd.renderId){cutoutOverlayVideo.src=`/cutout-asset/${cmd.id}/${cmd.renderId}/foreground.webm`;cutoutOverlayVideo.load();videoWrap.classList.add('cutout-overlay-active');cutoutOverlayVideo.addEventListener('loadeddata',()=>{drawCutoutOverlay();if(!video.paused){cutoutOverlayVideo.play().catch(()=>{});if(!rafId)startRenderLoop();}},{once:true});}
+        else{videoWrap.classList.remove('cutout-overlay-active');drawCutoutOverlay();}
+        break;
+      case 'setCutoutOverlayLayout':
+        cutoutOverlayLayout=['single','dual','triple','quad','six','octo'].includes(cmd.layout)?cmd.layout:'single';drawCutoutOverlay();
         break;
       case 'setPlaybackMode':
         looping = cmd.mode !== 0;
@@ -497,6 +549,22 @@
         break;
       case 'setCaption':
         setCaptionText(cmd.text, cmd.visible);
+        break;
+      case 'colourClock':
+        setColourClock(cmd.clock);
+        break;
+      case 'setColourGrade':
+        if(cmd.clock)setColourClock(cmd.clock);
+        currentColourGrade=ColourSettings.normalise(cmd.grade);
+        colourPipeline.configure(currentColourGrade);
+        colourPipeline.invalidate();
+        clones.forEach(c=>c.getContext('2d').clearRect(0,0,c.width,c.height));
+        if(vfxEngine)vfxEngine.resize(1,1);
+        updateSingleFraming();
+        if(vfxState.enabled&&video.readyState>=2)renderOutputVfx();
+        break;
+      case 'photoLayer':
+        if(window.setPhotoLayer)setPhotoLayer(cmd.settings,{publish:false});else window.pendingPhotoLayer=cmd.settings;
         break;
       case 'setEffects':
         currentOutputEffects = cmd.effects;
@@ -514,6 +582,7 @@
       case 'setTrails':
         trailsEnabled = cmd.enabled;
         trailAmount = cmd.amount;
+        updateSingleFraming();
         if (trailsEnabled && !rafId) startRenderLoop();
         break;
       case 'setVfx':
@@ -615,5 +684,6 @@
     reportOutput(); setInterval(reportOutput, 2000);
   }
 </script>
+<script src="/photo_playback.js"></script>
 </body>
 </html>

@@ -1,5 +1,14 @@
 /* GPU post-processing for a complete Club Visuals frame. */
 (() => {
+  function normalisePhoto(value = {}) {
+    const v = value && typeof value === 'object' ? value : {};
+    return {url: typeof v.url === 'string' && /^\/photo-asset\/[a-f0-9]{24}\/[a-f0-9]{24}\.jpg$/.test(v.url) ? v.url : '',
+      name: typeof v.name === 'string' ? v.name.slice(0, 100) : '',
+      mode: v.mode === 'surface' ? 'surface' : 'reflection',
+      geometry: ['sphere', 'box', 'torus', 'cylinder', 'capsule'].includes(v.geometry) ? v.geometry : 'branding',
+      repeat: Number.isFinite(v.repeat) ? Math.max(.25, Math.min(8, v.repeat)) : 1};
+  }
+  const normalisePhotoScene = value => window.PhotoScene?.normalise(value) || {enabled:false,objects:[]};
   // Exact separable squared Euclidean distance transform. Keep the text's
   // high-resolution outline instead of extruding a low-resolution pixel grid.
   function distanceField(width, height, rgba) {
@@ -263,12 +272,16 @@
           texture(motionMask, uv + vec2(0, px.y)).r - texture(motionMask, uv - vec2(0, px.y)).r);
         float amount = motionStrength * intensity;
         vec3 video = texture(sourceFrame, uv).rgb;
-        if (motionMode == 0) video *= clamp(mask * amount, 0.0, 1.0);
+        float movement = smoothstep(0.08, 0.4, mask) * clamp(amount, 0.0, 1.0);
+        if (motionMode == 0) video *= movement;
         else if (motionMode == 1) video += vec3(0.12, 0.85, 0.68) * (mask * 0.65 + length(gradient)) * amount;
         else {
-          vec2 offset = gradient * 0.09 * amount;
-          offset += vec2(sin(uv.y * 35.0 + elapsed * 3.0), cos(uv.x * 27.0 - elapsed * 2.0)) * mask * 0.025 * amount;
-          video = texture(sourceFrame, clamp(uv + offset, 0.0, 1.0)).rgb;
+          if (motionMode == 3) video *= 1.0 - movement;
+          else {
+            vec2 offset = gradient * 0.09 * amount;
+            offset += vec2(sin(uv.y * 35.0 + elapsed * 3.0), cos(uv.x * 27.0 - elapsed * 2.0)) * mask * 0.025 * amount;
+            video = texture(sourceFrame, clamp(uv + offset, 0.0, 1.0)).rgb;
+          }
         }
         colour = vec4(video, 1.0); return;
       }
@@ -368,7 +381,9 @@
     void main() { colour = texture(frame, gl_FragCoord.xy / resolution); }`;
   const logoFragment = `#version 300 es
     precision highp float;
-    uniform sampler2D sourceFrame, logoTexture, logoDistance;
+    uniform sampler2D sourceFrame, logoTexture, logoDistance, photoFrame;
+    uniform int photoMode, photoGeometry, photoSceneObject;
+    uniform float photoRepeat;
     uniform vec2 resolution, logoPosition;
     uniform vec2 reflectionOffset;
     uniform float reflectionScale;
@@ -382,6 +397,28 @@
     out vec4 colour;
     const float PI = 3.14159265359;
     float shapeDistance(vec3 p) {
+      if (photoGeometry == 1) {
+        vec3 radii=vec3(0.5,0.5,max(0.02,logoDepth*0.5));
+        float k0=length(p/radii), k1=length(p/(radii*radii));
+        return k0*(k0-1.0)/max(k1,0.00001);
+      }
+      if (photoGeometry == 2) {
+        float bevel=min(logoBevel,logoDepth*0.4);
+        vec3 q=abs(p)-vec3(0.5-bevel,0.5-bevel,logoDepth*0.5-bevel);
+        return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0)-bevel;
+      }
+      if (photoGeometry == 3) {
+        vec2 q=vec2(length(p.xy)-0.34,p.z/max(logoDepth,0.02));
+        return (length(q)-0.16)*min(1.0,logoDepth);
+      }
+      if (photoGeometry == 4) {
+        vec2 q=vec2(length(vec2(p.x,p.z/max(logoDepth,0.02)))-0.32,abs(p.y)-0.5);
+        return (min(max(q.x,q.y),0.0)+length(max(q,0.0)))*min(1.0,logoDepth);
+      }
+      if (photoGeometry == 5) {
+        vec3 q=vec3(p.x,p.y-clamp(p.y,-0.25,0.25),p.z/max(logoDepth,0.02));
+        return (length(q)-0.25)*min(1.0,logoDepth);
+      }
       vec2 uv = vec2(p.x / logoAspect + 0.5, p.y + 0.5);
       vec4 field = textureLod(logoDistance, clamp(uv, 0.0, 1.0), 0.0);
       float planar = field.r;
@@ -391,6 +428,11 @@
       return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - bevel;
     }
     vec3 shapeNormal(vec3 p, float epsilon) {
+      if (photoGeometry > 0) {
+        vec2 e=vec2(epsilon,0.0);
+        return normalize(vec3(shapeDistance(p+e.xyy)-shapeDistance(p-e.xyy),
+          shapeDistance(p+e.yxy)-shapeDistance(p-e.yxy),shapeDistance(p+e.yyx)-shapeDistance(p-e.yyx)));
+      }
       vec4 field=textureLod(logoDistance,clamp(vec2(p.x/logoAspect+0.5,p.y+0.5),0.0,1.0),0.0);
       float offset=logoSnake.x>0.0 ? sin(logoSnake.y-field.a*logoSnake.z*PI*2.0)*logoSnake.x : 0.0;
       float bevel=min(logoBevel,logoDepth*0.42);
@@ -411,9 +453,28 @@
       // Move the hidden video through a finite black environment. Apply this
       // after the existing environment wrap so an off-screen source stays dark.
       vec2 sourceUV = (wrapVideo(mapped) - vec2(0.5) - reflectionOffset) / reflectionScale + vec2(0.5);
-      vec3 reflected = textureLod(sourceFrame, clamp(sourceUV, 0.0, 1.0), lod).rgb;
+      vec3 reflected = photoMode == 1 ? textureLod(photoFrame,fract(sourceUV*photoRepeat),lod).rgb
+        : textureLod(sourceFrame, clamp(sourceUV, 0.0, 1.0), lod).rgb;
       if (any(lessThan(sourceUV, vec2(0.0))) || any(greaterThan(sourceUV, vec2(1.0)))) reflected = vec3(0.0);
       return pow(max(reflected, 0.0), vec3(2.2));
+    }
+    vec3 photoPigment(vec3 p,vec3 localNormal) {
+      vec2 uv;
+      if(photoGeometry==1) {
+        vec3 q=normalize(p/vec3(0.5,0.5,max(0.02,logoDepth*0.5)));
+        uv=vec2(atan(q.z,q.x)/(2.0*PI)+0.5,asin(clamp(q.y,-1.0,1.0))/PI+0.5);
+      } else if(photoGeometry==3) {
+        uv=vec2(atan(p.y,p.x)/(2.0*PI)+0.5,atan(p.z/max(logoDepth,0.02),length(p.xy)-0.34)/(2.0*PI)+0.5);
+      } else if(photoGeometry==4 || photoGeometry==5) {
+        if(photoGeometry==4 && abs(localNormal.y)>0.7) uv=vec2(p.x/0.64+0.5,p.z/(0.64*max(logoDepth,0.02))+0.5);
+        else uv=vec2(atan(p.z/max(logoDepth,0.02),p.x)/(2.0*PI)+0.5,p.y+0.5);
+      } else {
+        vec3 n=abs(localNormal);
+        if(n.z>=n.x && n.z>=n.y) uv=vec2(p.x/logoAspect+0.5,p.y+0.5);
+        else if(n.x>=n.y) uv=vec2(p.z/max(logoDepth,0.02)+0.5,p.y+0.5);
+        else uv=vec2(p.x/logoAspect+0.5,p.z/max(logoDepth,0.02)+0.5);
+      }
+      return pow(texture(photoFrame,fract((uv-0.5)*photoRepeat+0.5)).rgb,vec3(2.2));
     }
     vec3 studioLight(vec3 r, float roughness) {
       float blur = 0.025 + roughness * 0.25;
@@ -443,6 +504,10 @@
       vec3 centre=vec3((logoPosition-0.5)*vec2(aspect,1.0),0.0);
       vec3 camera=vec3(0.0,0.0,5.0);
       vec3 worldRay=normalize(vec3((screenUV-0.5)*vec2(aspect,1.0),-5.0));
+      if(photoSceneObject==1) {
+        camera=vec3((screenUV-0.5)*vec2(aspect,1.0),5.0);
+        worldRay=vec3(0.0,0.0,-1.0);
+      }
       mat3 inverseRotation=transpose(logoRotation);
       vec3 ro=inverseRotation*(camera-centre)/scale, rd=inverseRotation*worldRay;
       if (logoFly == 1) {
@@ -472,7 +537,8 @@
       }
       if(distance>=epsilon || t>farT) return vec4(0.0);
       vec3 local=ro+rd*t;
-      vec3 n=normalize(logoRotation*shapeNormal(local,max(0.0007,epsilon*0.5)));
+      vec3 localNormal=shapeNormal(local,max(0.0007,epsilon*0.5));
+      vec3 n=normalize(logoRotation*localNormal);
       vec3 world=logoRotation*local*scale+centre;
       vec3 v=normalize(camera-world), r=reflect(-v,n);
       float nv=max(dot(n,v),0.001);
@@ -488,6 +554,7 @@
       if(logoMaterial==6) { metal=0.0;f0=vec3(0.055);albedo=vec3(0.82,0.86,0.9); }
       if(logoMaterial==7) f0=0.5+0.45*cos(vec3(0.0,2.1,4.2)+nv*7.0+n.y*2.0);
       if(logoMaterial==8) { metal=0.0;f0=vec3(0.045);albedo=pigment; }
+      if(photoMode==2) { metal=0.0; f0=vec3(0.045); albedo=photoPigment(local,localNormal); }
       vec3 reflected=videoLight(r,screenUV,roughness);
       float studioAmount=logoMaterial==1 ? 0.045 : 0.3;
       vec3 environment=(reflected*1.8*logoReflection+studioLight(r,roughness)*studioAmount)*(1.0+min(hit,1.5)*0.15+bass*0.03);
@@ -499,7 +566,7 @@
       result+=specularLight(n,v,fill,f0,roughness)*vec3(1.0,0.8,0.65)*0.1;
       if(logoMaterial==6) result+=fresnel(vec3(0.12),nv)*studioLight(r,roughness*0.45)*0.8;
       // Darken concave bevel junctions slightly so depth reads against video.
-      float cavity=clamp(1.0-max(0.0,logoBevel+textureLod(logoDistance,surfaceUV,0.0).r)*0.6,0.85,1.0);
+      float cavity=photoGeometry>0 ? 1.0 : clamp(1.0-max(0.0,logoBevel+textureLod(logoDistance,surfaceUV,0.0).r)*0.6,0.85,1.0);
       return vec4(finish(result*cavity),1.0);
     }
     void main() {
@@ -513,9 +580,9 @@
     }`;
 
   class VfxEngine {
-    constructor(canvas) {
+    constructor(canvas, {alpha = false} = {}) {
       this.canvas = canvas;
-      this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, powerPreference: 'high-performance' });
+      this.gl = canvas.getContext('webgl2', { alpha, antialias: true, depth: false, powerPreference: 'high-performance' });
       if (!this.gl) throw new Error('WebGL 2 is unavailable');
       const gl = this.gl;
       this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -544,7 +611,7 @@
         resolution: gl.getUniformLocation(this.presentProgram, 'resolution')
       };
       this.logoUniforms = Object.fromEntries(
-        ['sourceFrame', 'logoTexture', 'logoDistance', 'resolution', 'logoPosition', 'logoScale', 'logoDepth', 'logoAspect', 'logoRotation', 'logoSnake', 'logoCamera', 'logoFly', 'logoFlyAngle', 'logoOrientation', 'logoBevel', 'logoRoughness', 'logoReflection', 'logoEnvironment', 'logoExposure', 'logoMaterial', 'logoQuality', 'reflectionOffset', 'reflectionScale', 'bass', 'hit']
+        ['sourceFrame', 'logoTexture', 'logoDistance', 'photoFrame', 'photoMode', 'photoGeometry', 'photoSceneObject', 'photoRepeat', 'resolution', 'logoPosition', 'logoScale', 'logoDepth', 'logoAspect', 'logoRotation', 'logoSnake', 'logoCamera', 'logoFly', 'logoFlyAngle', 'logoOrientation', 'logoBevel', 'logoRoughness', 'logoReflection', 'logoEnvironment', 'logoExposure', 'logoMaterial', 'logoQuality', 'reflectionOffset', 'reflectionScale', 'bass', 'hit']
           .map(name => [name, gl.getUniformLocation(this.logoProgram, name)]));
       this.fullscreenVao = gl.createVertexArray();
       gl.bindVertexArray(this.fullscreenVao);
@@ -561,10 +628,16 @@
       this.maskTexture = makeTexture();
       this.motionTexture = makeTexture();
       this.reflectionTexture = makeTexture();
+      this.photoTexture = makeTexture();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
+      this.photoImage = null;
+      this.photoSource = normalisePhoto();
+      this.sceneTextures = new Map();
       this.motionFrame = null;
       this.setMotionMask({image: null, version: -1});
       this.logoTexture = makeTexture();
       this.logoDistance = makeTexture();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, this.logoTexture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
@@ -614,6 +687,8 @@
       this.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
 
+    setPhotoPreview(frame) { this.photoPreview = frame; this.photoDirty = true; }
+
     setShape(shape) {
       const previousImage = this.shape.image;
       this.shape = { ...this.shape, ...shape };
@@ -638,6 +713,19 @@
       const previousFont = this.logo3d.font;
       const previousOrientation = this.logo3d.orientation;
       this.logo3d = { ...this.logo3d, ...settings };
+      const photo = normalisePhoto(this.logo3d.photoSource);
+      if (photo.url !== (this.photoSource?.url || '')) {
+        this.photoImage = null; this.photoError = ''; this.photoDirty = false;
+        if (photo.url) {
+          const image = new Image();
+          image.onload = () => { if (!this.disposed && this.photoSource.url === photo.url) { this.photoImage = image; this.photoDirty = true; } };
+          image.onerror = () => { if (this.photoSource.url === photo.url) this.photoError = 'Photo crop unavailable. Open Graff photo studio and choose a saved crop.'; };
+          image.src = photo.url;
+        }
+      }
+      this.photoSource = this.logo3d.photoSource = photo;
+      this.logo3d.photoScene = normalisePhotoScene(this.logo3d.photoScene);
+      this.configurePhotoScene();
       this.logo3d.backdrop = this.logo3d.backdrop === 'black' ? 'black' : 'video';
       this.logo3d.orientation = normaliseOrientation(this.logo3d.orientation);
       this.logo3d.animation = normaliseAnimation(this.logo3d.animation);
@@ -652,13 +740,17 @@
         ['bevel',0,.1,.035],['roughness',.025,.8,.14],['reflection',0,2,1],['environment',0,2,1],['exposure',.3,2,1]]) {
         const value=Number(this.logo3d[key]);this.logo3d[key]=Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
       }
-      if (this.logo3d.kind === 'text' && (previousKind !== 'text' || previousText !== this.logo3d.text || previousFont !== this.logo3d.font || previousOrientation !== this.logo3d.orientation)) {
+      if (photo.url && photo.geometry !== 'branding') {
+        this.logoAspect = 1; this.logoSurfaceReady = true; this.photoGeometryActive = true;
+      } else if (this.logo3d.kind === 'text' && (this.photoGeometryActive || previousKind !== 'text' || previousText !== this.logo3d.text || previousFont !== this.logo3d.font || previousOrientation !== this.logo3d.orientation)) {
         if (this.logo3d.font !== 'bungee' || this.textFontReady) this.renderLogoText();
         else this.logoSurfaceReady = false;
-      } else if (this.logo3d.kind === 'logo' && (previousKind !== 'logo' || previousOrientation !== this.logo3d.orientation)) {
+      } else if (this.logo3d.kind === 'logo' && (this.photoGeometryActive || previousKind !== 'logo' || previousOrientation !== this.logo3d.orientation)) {
         if (this.logoSource) this.renderLogoMark();
         else this.logoSurfaceReady = false;
       }
+      this.photoGeometryActive = !!photo.url && photo.geometry !== 'branding';
+      if (this.logo3d.photoScene.enabled) this.logoSurfaceReady = true;
     }
 
     renderLogoMark() {
@@ -867,7 +959,7 @@
       gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, this.motionTexture);
       gl.uniform1i(this.uniforms.motionMask, 5);
-      gl.uniform1i(this.uniforms.motionMode, {video: 0, glow: 1, distort: 2}[state.motion?.mode] ?? 0);
+      gl.uniform1i(this.uniforms.motionMode, {video: 0, glow: 1, distort: 2, silhouette: 3}[state.motion?.mode] ?? 0);
       gl.uniform1f(this.uniforms.motionStrength, state.motion?.strength ?? 1);
       gl.uniform2f(this.uniforms.resolution, width, height);
       gl.uniform2f(this.uniforms.point, this.point[0], this.point[1]);
@@ -892,26 +984,52 @@
       gl.uniform1i(this.presentUniforms.frame, 0);
       gl.uniform2f(this.presentUniforms.resolution, width, height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (logoOnly(state) && this.logo3d.backdrop === 'black') {
-        gl.clearColor(0, 0, 0, 1);
+      if (state.transparentBackground || (logoOnly(state) && this.logo3d.backdrop === 'black')) {
+        gl.clearColor(0, 0, 0, state.transparentBackground ? 0 : 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
-      if (logoEnabled(state) && this.logoSurfaceReady) {
+      if (logoEnabled(state) && this.logo3d.photoScene?.enabled) this.renderPhotoScene(state,width,height);
+      else if (logoEnabled(state) && (this.logoSurfaceReady || this.photoGeometryActive)) this.drawLogoObject(state,width,height,size);
+      this.previous = next;
+    }
+
+    drawLogoObject(state,width,height,size = {}, object = null) {
+        const gl = this.gl, settings = object?.settings || this.logo3d;
+        const photoSource = object?.photoSource || this.photoSource;
+        const geometryActive = !!object || this.photoGeometryActive;
         const u = this.logoUniforms;
-        const sample = sampleAnimation(this.logo3d, animationSeconds(this.logo3d));
-        const dynamics = sampleLogoDynamics(this.logo3d, animationSeconds(this.logo3d), this.logoAspect, width / height);
+        const seconds = object ? 0 : animationSeconds(settings);
+        const sample = sampleAnimation(settings, seconds);
+        const objectAspect = geometryActive ? 1 : this.logoAspect;
+        const dynamics = sampleLogoDynamics(settings, seconds, objectAspect, width / height);
         let logo = sample.pose;
-        const rotation = rotationMatrix(logo, animationSeconds(this.logo3d));
-        if (!dynamics.flyEnabled && (size.fitObject || this.logo3d.animation.enabled || this.logo3d.orientation !== 'horizontal') && this.logo3d.animation.keepInside) {
-          const fit = fitAnimatedPose({...logo, depth: logo.depth + dynamics.amplitude * 2}, rotation, this.logoAspect, width / height);
+        const rotation = rotationMatrix(logo, seconds);
+        if (!object && !dynamics.flyEnabled && (size.fitObject || settings.animation.enabled || settings.orientation !== 'horizontal') && settings.animation.keepInside) {
+          const fit = fitAnimatedPose({...logo, depth: logo.depth + dynamics.amplitude * 2}, rotation, objectAspect, width / height);
           logo = {...fit, depth: logo.depth};
         }
         this.lastObjectPose = logo;
         this.lastAnimationSample = sample;
         this.lastLogoDynamics = dynamics;
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(this.logoProgram);
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, object?.texture || this.photoTexture);
+        const photoFrame = object ? object.image : this.photoPreview || this.photoImage;
+        if ((object ? object.dirty : this.photoDirty) && photoFrame) {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photoFrame);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          if(object)object.dirty=false;else this.photoDirty = false;
+        }
+        gl.uniform1i(u.photoFrame, 7);
+        gl.uniform1i(u.photoMode, photoFrame ? (photoSource.mode === 'surface' ? 2 : 1) : 0);
+        gl.uniform1i(u.photoGeometry, geometryActive ? ({sphere:1,box:2,torus:3,cylinder:4,capsule:5}[photoSource.geometry]||2) : 0);
+        gl.uniform1i(u.photoSceneObject, object ? 1 : 0);
+        gl.uniform1f(u.photoRepeat, photoSource.repeat);
         gl.activeTexture(this.independentReflection ? gl.TEXTURE6 : gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.independentReflection ? this.reflectionTexture : this.source);
         gl.uniform1i(u.sourceFrame, this.independentReflection ? 6 : 0);
@@ -927,7 +1045,7 @@
         gl.uniform2f(u.reflectionOffset, sample.sourceX, 0);
         gl.uniform1f(u.reflectionScale, sample.sourceScale);
         gl.uniform1f(u.logoDepth, logo.depth);
-        gl.uniform1f(u.logoAspect, this.logoAspect);
+        gl.uniform1f(u.logoAspect, objectAspect);
         gl.uniform3f(u.logoSnake, dynamics.amplitude, dynamics.phase, dynamics.wavelength);
         gl.uniform3f(u.logoCamera, dynamics.cameraOriginX, dynamics.cameraOriginY, dynamics.cameraDistance);
         gl.uniform1i(u.logoFly, dynamics.flyEnabled ? 1 : 0);
@@ -943,18 +1061,68 @@
         gl.uniform1i(u.logoMaterial, Math.max(0,materials.indexOf(logo.skin)));
         gl.uniform1i(u.logoQuality, {balanced:0, high:1, ultra:2}[logo.quality] ?? 1);
         gl.uniformMatrix3fv(u.logoRotation,false,rotation);
-        const bounds=dynamics.flyEnabled ? [0,0,width,height] : objectScissor({...logo,depth:logo.depth+dynamics.amplitude*2},rotation,this.logoAspect,width,height);
+        const bounds=object ? object.bounds : dynamics.flyEnabled ? [0,0,width,height] : objectScissor({...logo,depth:logo.depth+dynamics.amplitude*2},rotation,objectAspect,width,height);
         gl.enable(gl.SCISSOR_TEST);gl.scissor(...bounds);
         gl.bindVertexArray(this.fullscreenVao);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.disable(gl.SCISSOR_TEST);
         gl.disable(gl.BLEND);
         gl.bindVertexArray(this.fullscreenVao);
+    }
+
+    configurePhotoScene() {
+      this.sceneTextures ||= new Map();
+      const urls = new Set(this.logo3d.photoScene.enabled ? this.logo3d.photoScene.objects.map(o=>o.photoSource.url).filter(Boolean) : []);
+      for(const [url,asset] of this.sceneTextures)if(!urls.has(url)){this.gl.deleteTexture(asset.texture);this.sceneTextures.delete(url);}
+      for(const url of urls)if(!this.sceneTextures.has(url)){
+        const asset={texture:this.gl.createTexture(),image:null,dirty:false,error:false};
+        const gl=this.gl;gl.bindTexture(gl.TEXTURE_2D,asset.texture);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
+        this.sceneTextures.set(url,asset);
+        const image=new Image();image.onload=()=>{
+          if(this.disposed||this.sceneTextures.get(url)!==asset)return;
+          let frame=image;
+          const scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight));
+          if(scale<1){frame=document.createElement('canvas');frame.width=Math.max(1,Math.round(image.naturalWidth*scale));frame.height=Math.max(1,Math.round(image.naturalHeight*scale));frame.getContext('2d').drawImage(image,0,0,frame.width,frame.height);}
+          asset.image=frame;asset.dirty=true;
+        };
+        image.onerror=()=>{asset.error=true;};image.src=url;
       }
-      this.previous = next;
+    }
+
+    photoSceneStatus() {
+      if(!this.logo3d.photoScene?.enabled)return '';
+      if(this.logo3d.photoScene.objects.some(o=>!o.photoSource.url))return 'Choose a saved photo crop for every scene object.';
+      if([...this.sceneTextures.values()].some(a=>a.error))return 'A scene photo crop is unavailable. Choose another saved crop in the scene editor.';
+      if([...this.sceneTextures.values()].some(a=>!a.image))return 'Loading scene photos…';
+      return '';
+    }
+
+    renderPhotoScene(state,width,height) {
+      const scene=this.logo3d.photoScene,aspect=width/height;
+      if(!this.sceneSimulation)this.sceneSimulation=new window.PhotoScene.Simulator(scene,aspect);
+      else this.sceneSimulation.configure(scene,aspect);
+      const bodies=this.sceneSimulation.sample(animationSeconds(this.logo3d));
+      this.lastScenePoses=bodies;
+      const base={...this.logo3d,orientation:'horizontal',skin:'chrome',depth:1,motion:0,animation:normaliseAnimation({keepInside:false}),snake:normaliseSnake(),fly:normaliseFly()};
+      for(const body of bodies){
+        const asset=this.sceneTextures.get(body.photoSource.url);if(!asset?.image)continue;
+        const source={...body.photoSource,geometry:body.geometry};
+        const [l,b,r,t]=body.bounds;
+        const left=Math.max(0,Math.floor((body.x+l/aspect)*width)-2),bottom=Math.max(0,Math.floor((body.y+b)*height)-2);
+        const right=Math.min(width,Math.ceil((body.x+r/aspect)*width)+2),top=Math.min(height,Math.ceil((body.y+t)*height)+2);
+        this.drawLogoObject(state,width,height,{}, {...asset,photoSource:source,
+          settings:{...base,x:body.x,y:body.y,scale:body.size*2,rotX:body.rotX,rotY:body.rotY,rotZ:body.rotZ,
+            roughness:body.roughness,reflection:source.mode==='surface'?.15:1.25},bounds:[left,bottom,right-left,top-bottom]});
+        asset.dirty=false;
+      }
     }
   }
-  VfxEngine.CONTROL_VERSION = 17;
+  VfxEngine.CONTROL_VERSION = 21;
+  VfxEngine.normalisePhoto = normalisePhoto;
+  VfxEngine.normalisePhotoScene = normalisePhotoScene;
   VfxEngine.distanceField = distanceField;
   VfxEngine.logoEnabled = logoEnabled;
   VfxEngine.baseEnabled = baseEnabled;

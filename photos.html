@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Photos · Club Visuals</title>
+  <link rel="stylesheet" href="/photo_studio.css">
+  <script src="/photo_scene.js" defer></script><script src="/vfx_engine.js" defer></script><script src="/photo_layer.js" defer></script><script src="/photo_controls.js" defer></script><script src="/photo_picker.js" defer></script><script src="/photo_scene_editor.js" defer></script><script src="/photo_studio.js" defer></script>
+</head>
+<body>
+<header><a href="/#photos" class="brand">↖ Club Visuals</a><div><h1>Photos</h1><p>Selections, objects and scenes. Play independently or mix with video.</p></div><span class="private">PHOTOS WORKSPACE</span></header>
+<nav class="photo-mode-tabs" aria-label="Photos mode"><button id="singlePhotoMode" aria-pressed="true">Selections & single object</button><button id="scenePhotoMode" aria-pressed="false">Bouncing photo scene</button></nav>
+<section id="photoPlaybackControls" aria-label="Photos playback"></section>
+<main>
+  <aside class="photo-library">
+    <div class="section-heading"><h2>Your photos</h2><span id="photoCount">0</span></div>
+    <button id="importGraff" class="primary">Import Graff from Photos</button>
+    <p class="hint">Imports copies from the Graff album on the server Mac. Your photos and album stay intact.</p>
+    <label class="file-button">Add image files<input id="uploadPhotos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></label>
+    <p id="importStatus" class="hint" role="status"></p>
+    <input id="photoSearch" type="search" placeholder="Find a photo…" aria-label="Find a photo">
+    <div id="photoGrid" aria-label="Imported photos"></div>
+    <p id="photoEmpty" class="hint">Import your album or add image files to get started.</p>
+  </aside>
+  <section class="workspace">
+    <div class="section-heading"><div><span class="eyebrow">01 / SELECT THE ARTWORK</span><h2 id="photoTitle">Choose a photo</h2></div><div class="crop-buttons"><button id="drawNewCrop" aria-pressed="true" disabled>Draw new selection</button><button id="resetCrop" disabled>Full photo</button></div></div>
+    <p class="hint">Drag a box around the detail you want. Drag inside to move it; drag a corner to resize it.</p>
+    <div class="crop-stage"><canvas id="cropCanvas" width="1000" height="650" aria-label="Photo crop selection"></canvas><p id="cropEmpty">Your photo will appear here</p></div>
+    <div class="crop-fields"><label>Crop shape<select id="cropAspect"><option value="free">Freeform rectangle</option><option value="1">Square</option><option value="1.7777777778">16:9 landscape</option><option value="0.5625">9:16 portrait</option></select></label>
+      <label>Left · %<input id="cropX" type="number" min="0" max="99" step="0.1" value="0"></label><label>Top · %<input id="cropY" type="number" min="0" max="99" step="0.1" value="0"></label><label>Width · %<input id="cropWidth" type="number" min="0.1" max="100" step="0.1" value="100"></label><label>Height · %<input id="cropHeight" type="number" min="0.1" max="100" step="0.1" value="100"></label>
+    </div>
+    <div class="save-row"><label>Selection name<input id="cropName" type="text" maxlength="100" placeholder="e.g. Black-and-white face"></label><button id="saveCrop" class="primary" disabled>Save new selection</button></div>
+    <p id="cropStatus" class="hint" role="status">Selections store coordinates with the original. Save several details from each photo.</p>
+    <h3>Selections for this photo</h3><div id="savedCrops"></div>
+  </section>
+  <section class="material-preview">
+    <span class="eyebrow">02 / MAKE IT A MATERIAL</span><h2>Live 3D preview</h2>
+    <canvas id="photoPreview" width="800" height="600" aria-label="Photo material 3D preview"></canvas>
+    <p id="previewStatus" class="hint" role="status">Select a photo to preview its material.</p>
+    <div class="material-options">
+      <label>Use the artwork as<select id="photoMode"><option value="surface">Surface wrap</option><option value="reflection">Chrome reflection</option></select></label>
+      <label>3D object<select id="photoObject"><option value="logo">Version1 logo</option><option value="text">3D text</option><option value="sphere">Sphere</option><option value="box">Rounded box</option><option value="torus">Donut</option><option value="cylinder">Cylinder</option><option value="capsule">Capsule</option></select></label>
+      <label id="photoTextLabel">Your text<input id="photoText" value="GRAFF" maxlength="80"></label>
+      <label>Texture repeats <output id="repeatValue">1×</output><input id="photoRepeat" type="range" min="0.25" max="4" step="0.05" value="1"></label>
+      <label>Roughness <output id="roughnessValue">0.18</output><input id="photoRoughness" type="range" min="0.025" max="0.65" step="0.005" value="0.18"></label>
+      <label>Depth<input id="photoDepth" type="range" min="0.1" max="1.5" step="0.01" value="1"></label>
+      <label>Turn Y<input id="photoRotation" type="range" min="-180" max="180" step="1" value="-20"></label>
+      <label class="check"><input id="rotatePreview" type="checkbox" checked>Rotate preview</label>
+    </div>
+    <button id="applyPhoto" class="primary" disabled>Play this photo</button>
+    <p id="applyStatus" class="hint" role="status">Play this photo on its own, or choose Mix over video in Photos playback.</p>
+  </section>
+  <section id="sceneEditor" hidden aria-label="Bouncing photo scene editor"></section>
+</main>
+</body></html>

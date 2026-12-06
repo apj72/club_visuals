@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video colour palette design — Club Visuals</title>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <header>
+    <a href="../index.html" class="brand">CLUB VISUALS <span>DESIGN STUDY</span></a>
+    <a href="README.md">Read the full design ↗</a>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="eyebrow">COLOUR WITHOUT LOSING THE MOVEMENT</p>
+      <h1>Your video. A different palette.</h1>
+      <p>Keep the subject’s detail. Give its shadows, midtones and highlights a new colour.</p>
+    </div>
+    <div class="workspace">
+      <section class="viewer" aria-label="Colour comparison">
+        <div class="viewer-bar">
+          <span id="subjectName">Library portrait</span>
+          <div class="segments" aria-label="Comparison view">
+            <button type="button" data-view="original" aria-pressed="false" title="Show the source without colour changes.">Original</button>
+            <button type="button" data-view="grey" aria-pressed="false" title="Show the brightness used to select colours.">Greyscale</button>
+            <button type="button" data-view="result" aria-pressed="true" title="Show the source mapped to the chosen palette.">Result</button>
+          </div>
+        </div>
+        <div class="stage"><canvas id="preview" width="360" height="640" aria-label="Recoloured subject preview"></canvas></div>
+        <div class="viewer-footer">
+          <button type="button" id="play" disabled title="Play or pause your uploaded subject video.">Still image</button>
+          <label class="scrub">Position <input id="seek" type="range" min="0" max="1" step="0.01" value="0" disabled title="Review your subject video at a particular time."></label>
+          <span id="time">0:00</span>
+        </div>
+        <p id="status" role="status">Loading preview…</p>
+      </section>
+      <aside class="controls" aria-label="Palette controls">
+        <section class="control-group">
+          <h2>1. Choose your subject</h2>
+          <div class="row">
+            <select id="sample" aria-label="Example subject" title="Choose one of the existing library stills.">
+              <option value="06">Library portrait</option><option value="03">Library dancer</option>
+            </select>
+            <label class="file-button" title="Try a local video or image. It stays in this browser.">Choose file<input id="subjectFile" type="file" accept="video/*,image/*"></label>
+          </div>
+          <p class="hint">Examples are stills. Choose a video to try this on movement.</p>
+        </section>
+        <section class="control-group">
+          <h2>2. Build the colour palette</h2>
+          <label class="palette-select" for="palette">Colour palette</label>
+          <select id="palette" title="Choose a colour family, a metal tone, a neutral palette, or any custom colour.">
+            <optgroup label="Colour families">
+              <option value="red">Red</option><option value="orange">Orange</option>
+              <option value="amber">Amber</option><option value="yellow">Yellow</option>
+              <option value="lime">Lime</option><option value="green">Green</option>
+              <option value="emerald">Emerald</option><option value="mint">Mint</option>
+              <option value="teal">Teal</option><option value="turquoise">Turquoise</option>
+              <option value="cyan">Cyan</option><option value="sky">Sky blue</option>
+              <option value="blue">Blue</option><option value="navy">Navy</option>
+              <option value="indigo">Indigo</option><option value="violet">Violet</option>
+              <option value="purple">Purple</option><option value="magenta">Magenta</option>
+              <option value="pink">Pink</option><option value="rose">Rose</option>
+              <option value="brown">Brown</option>
+            </optgroup>
+            <optgroup label="Metal tones">
+              <option value="gold" selected>Gold</option><option value="silver">Silver</option>
+              <option value="copper">Copper</option><option value="bronze">Bronze</option>
+              <option value="rose-gold">Rose gold</option>
+            </optgroup>
+            <optgroup label="Neutrals">
+              <option value="white">White</option><option value="ivory">Ivory</option>
+              <option value="grey">Grey</option><option value="black">Black</option>
+            </optgroup>
+            <option value="any">Choose any colour…</option>
+            <option value="custom" disabled>Custom / borrowed palette</option>
+          </select>
+          <label id="customColourRow" class="custom-colour" hidden>Base colour
+            <input id="baseColour" type="color" value="#8040e8" title="Choose any colour to generate a matching ramp of shades and highlights.">
+            <span id="baseColourValue">#8040E8</span>
+          </label>
+          <div id="ramp" class="ramp" role="img" aria-label="Palette from shadows to highlights"></div>
+          <div class="tone-labels"><span>Shadows</span><span>Midtones</span><span>Highlights</span></div>
+          <div id="stops" class="stops"></div>
+          <div class="row palette-actions">
+            <button type="button" id="reverse" title="Reverse the order of the palette colours.">Reverse</button>
+            <button type="button" id="reset" title="Restore the last selected preset and default adjustments.">Reset</button>
+            <label class="check"><input id="black" type="checkbox" checked title="Keep the darkest source pixels black by overriding the first colour stop."> Protect black</label>
+          </div>
+        </section>
+        <section class="control-group">
+          <h2>Borrow another video’s colours</h2>
+          <p class="hint">Choose a donor, scrub to a colourful frame, then freeze its palette.</p>
+          <label class="file-button donor-upload" title="Choose a second local video or image as the palette donor.">Choose donor video or image<input id="donorFile" type="file" accept="video/*,image/*"></label>
+          <div class="donor" id="donorPanel" hidden>
+            <div class="donor-media" id="donorMedia"></div>
+            <div class="donor-tools"><span id="donorName"></span><label>Donor frame <input id="donorSeek" type="range" min="0" max="1" step="0.01" value="0" disabled title="Select which donor frame supplies the palette."></label><button type="button" id="extract" title="Extract five dominant colours from this donor frame. The resulting palette stays still.">Freeze this frame</button></div>
+          </div>
+          <p id="donorStatus" class="hint" role="status">A frozen palette stays steady while your subject moves.</p>
+        </section>
+        <section class="control-group tuning">
+          <h2>3. Set the result</h2>
+          <label>Colour strength <output id="strengthValue">100%</output><input id="strength" type="range" min="0" max="100" value="100" title="100% replaces the original hues; lower values mix original colour back in."></label>
+          <label>Tonal balance <output id="gammaValue">1.00</output><input id="gamma" type="range" min="0.25" max="2.5" step="0.05" value="1" title="Lower values move more detail into the brighter palette colours. Higher values darken the result."></label>
+        </section>
+      </aside>
+    </div>
+    <section class="explanation">
+      <article><span class="number">01</span><h2>One colour story</h2><p>Brightness picks a colour from the ramp. People keep their movement and sharp edges, even when their original hues disappear.</p></article>
+      <article><span class="number">02</span><h2>A borrowed palette</h2><p>Extract colours from another clip without putting its objects over the subject. Frozen colours are the stable starting point.</p></article>
+      <article><span class="number">03</span><h2>Colours in motion</h2><p>The design also covers animated palettes and a moving colour field, plus an editable Colour row in the playlist timeline.</p></article>
+    </section>
+    <footer><strong>Interactive design experiment.</strong> Palette mapping and frame extraction work here. App integration, saved shows and moving colour fields are proposed in the <a href="README.md">full design</a>. Files are processed locally; nothing is uploaded.</footer>
+  </main>
+  <script src="preview.js"></script>
+</body>
+</html>

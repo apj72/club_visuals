@@ -14,3 +14,7 @@ __pycache__/
 .DS_Store
 .runtime/
 video_cues/
+colour_palettes.json
+colour_palettes.json.tmp
+cutouts/
+photos/

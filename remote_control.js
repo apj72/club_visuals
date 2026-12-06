@@ -134,8 +134,9 @@ async function remotePost(path, data) {
   return result;
 }
 function previewScene() {
-  return {filename:currentFilename, layout:currentPlayerLayout(), effects:currentEffects,
+  return {filename:currentFilename, layout:currentPlayerLayout(), effects:currentEffects, colourGrade:currentColourGrade,colourTime:getColourTime(),
     vfx:getVfxState(), trails:{enabled:trailsEnabled, amount:trailAmount},
+    photoLayer:window.getPhotoLayerState?.(),
     transition:normaliseTransition({type:document.getElementById('manualTransitionType').value,
       duration:document.getElementById('manualTransitionDuration').value,
       pace:document.getElementById('manualTransitionPace').value, params:manualTransitionParams, seed:manualTransitionSeed}),
@@ -173,7 +174,7 @@ async function sendMacCommand(action, payload = {}) {
   } catch (error) { remoteMessage(error.message); }
 }
 document.getElementById('remoteTake').onclick = () => {
-  if (!currentFilename) return remoteMessage('Choose and audition a video first.');
+  if (!currentFilename && !(window.getPhotoLayerState?.().enabled&&getPhotoLayerState().mode==='standalone')) return remoteMessage('Choose a video or play a Photos scene first.');
   sendMacCommand('take', {scene:previewScene()});
 };
 document.getElementById('remotePlaylist').onclick = () => {
@@ -207,16 +208,21 @@ async function runMacCommand(command) {
   switch (command.action) {
     case 'take': {
       const scene = command.scene;
-      if (!scene?.filename || !scene.layout) throw new Error('No preview scene supplied.');
+      if (!scene?.layout || (!scene.filename&&!scene.photoLayer?.enabled)) throw new Error('No preview scene supplied.');
       if (autoRun) stopAutoPerform();
       if (plPlaying) stopPlaylist();
+      if(scene.photoLayer?.enabled&&scene.photoLayer.mode==='standalone'){
+        setPhotoLayer(scene.photoLayer);break;
+      }
       captionEnabled = scene.captionEnabled;
       showVideo(scene.filename, scene.transition, scene.layout.sourceRange);
       applyLayoutConfiguration(scene.layout);
       applyEffectsFromController(scene.effects);
+      setColourGrade(scene.colourGrade ?? scene.layout.colourGrade,{time:scene.colourTime || 0,playing:false});
       setTrailsEnabled(scene.trails.enabled); setTrailAmount(scene.trails.amount);
       setVfxLogo3d({...scene.vfx.logo3d, animationClock: {time: VfxEngine.animationSeconds(scene.vfx.logo3d), startedAt: Date.now(), playing: scene.vfx.logo3d.animationClock?.playing === true}}); setVfxShape(scene.vfx.shape);
       setVfxState(scene.vfx);
+      setPhotoLayer(scene.photoLayer||{enabled:false});
       await new Promise((resolve, reject) => {
       const cleanup = () => {
         clearTimeout(timeout);
@@ -243,7 +249,7 @@ async function runMacCommand(command) {
       if (!command.playlist?.entries?.length) throw new Error('Playlist is empty.');
       if (command.motionSource) setVfxState({motion: command.motionSource});
       plPlaylist = command.playlist; plLoopPlaylist = !!command.loop; startPlaylist(); break;
-    case 'stop': if (autoRun) stopAutoPerform(); stopPlaylist(); break;
+    case 'stop': if (autoRun) stopAutoPerform(); stopPlaylist(); window.controlPhotoLayer?.('stop'); break;
     case 'next': if (plPlaying) plNext(); else throw new Error('No playlist is playing on Mac.'); break;
     case 'auto':
       if (command.settings) applyRemoteAutoSettings(command);

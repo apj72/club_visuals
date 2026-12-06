@@ -1,0 +1,2 @@
+# Optional offline manual-mask preparation; the rest of the server stays stdlib.
+Pillow>=9.1

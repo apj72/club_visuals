@@ -8,18 +8,21 @@ The original interface offers the same Camera motion button and VFX controls.
 
 Choose a **Motion look**:
 
-- **Video-filled movement on black:** changing camera pixels reveal the playing
-  library video; still areas remain black.
+- **Reveal video through movement · black outside:** changing camera pixels
+  reveal the playing library video; still areas remain black.
+- **Black silhouettes over the video:** detected moving shapes darken to black
+  while the rest of the playing video remains visible.
 - **Motion glow over video:** movement paints a green/cyan glow on the video.
 - **Motion-driven distortion:** movement locally bends the playing image.
 
-The monitor shows the extracted movement, rather than the camera picture.
+The monitor shows the extracted movement, rather than the camera picture. The
+silhouette and reveal looks are complementary composites of this same live
+movement mask. They do not identify people or maintain a semantic person track;
+they respond to changing pixels and moving edges, so a stationary person fades.
 The camera effect can run behind the independent **3D logo** layer. Use the video
 effect and logo switches separately; see [layering and logo animation](vfx-layering.md).
-Use a stationary camera facing the dance floor or performer. Frame differencing
-detects changing pixels and moving edges; it does not segment or track complete
-people. A stationary person fades from view. Moving the camera moves the entire
-scene, which can itself become an effect.
+Use a stationary camera facing the dance floor or performer. Moving the camera
+moves the entire scene, which can itself become an effect.
 
 **Noise threshold** rejects small camera changes. **Movement sensitivity** amplifies
 the remaining changes. **Frame comparison delay** compares with a frame 50 ms to

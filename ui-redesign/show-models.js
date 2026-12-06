@@ -1,9 +1,9 @@
 /* Reusable show recipes. Pure compiler shared by the editor and Node checks. */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('../colour_settings.js') : root.ColourSettings);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ShowModels = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+})(typeof globalThis !== 'undefined' ? globalThis : this, Colour => {
   'use strict';
   const clone = value => JSON.parse(JSON.stringify(value));
   const views = ['single', 'dual', 'triple', 'quad', 'octo', 'six'];
@@ -33,6 +33,7 @@
       check(Array.isArray(brick.steps) && brick.steps.length > 0 && brick.steps.length <= 100, `${brick.name} needs 1–100 steps.`);
       for (const step of brick.steps) {
         named(step.slot, 'Video slot'); number(step.seconds, 1, 3600, 'Step seconds'); layout(step);
+        Colour.validateEntry(step, step.seconds);
         number(step.speed ?? 1, .25, 4, 'Playback speed');
         check([0, 1, 2].includes(step.loopMode ?? 1), 'Invalid playback mode.');
         const transition = step.transition;
@@ -209,6 +210,8 @@
               if (!bound.has(s.slot)) bound.set(s.slot, choose(slotKey));
               const e = {video: bound.get(s.slot), view: s.view, preset: s.preset, loopMode: s.loopMode ?? 1, speed: s.speed ?? 1, zoom: s.zoom ?? 1, panX: s.panX ?? 0, panY: s.panY ?? 0,
                 duration: {type: 'seconds', value: duration}, transition: clone(s.transition), cues: [{at: 0, effect: 'off'}],
+                colourGrade: Colour.normalise(s.colourGrade),
+                colourCues: (s.colourCues || []).map(c => ({at: Math.round(c.at * profile.pace * 1000) / 1000, grade: Colour.normalise(c.grade)})).filter(c => c.at < duration),
                 layoutCues: (s.layoutCues || []).map(c => ({...clone(c), at: Math.round(c.at * profile.pace * 1000) / 1000})).filter(c => c.at < duration),
                 build: {sectionId: section.id, brickId: id, step: stepIndex, slot: s.slot, slotKey, binding: `${section.id}:${cycle}:${id}:${s.slot}`}};
               if (e.transition.duration > duration) {

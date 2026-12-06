@@ -11,6 +11,10 @@ own source-review dates.
 
 | Read | Purpose |
 | --- | --- |
+| [Video colour palettes](colour-palettes.md) | Use custom ramps, thumbnail donor selection, sampled palettes and moving colour glass, saved looks and timed playlist colour changes. |
+| [Cutout Studio guide](video-cutouts.md) | Select and track dancers with SAM 2.1 or draw masks by hand, review against another video, and prepare a new library asset offline. |
+| [Offline cutout delivery plan](design/video-cutouts.md) | Automatic selection/tracking and offline mixing are implemented; edge refinement and the independent live mixer remain planned. |
+| [Video colour transfer design](design/colour-transfer/README.md) | Proposed full colour dropdown and custom palettes, colours borrowed from another video, shared rendering and editable playlist colour cues. Includes an interactive local preview. |
 | [Text-driven playlist sequence builder](design/sequence-builder/README.md) | New design study: `.cvseq` show syntax, linked editor/timeline mockup, reusable looks and branding, seeded generation, and continuous layout-transition proposals. |
 | [New UI design proposal](design/README.md) | Interactive prototype, Mac/iPad mockups, wireframes and a feature-mapped design specification. Proposed design, separate from the current app. |
 | [Reversible UI implementation plan](design/implementation-plan.md) | Separate test environment, optional new UI route, preservation of the existing UI/engine, backups, phased delivery and rollback runbooks. |

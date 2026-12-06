@@ -40,6 +40,11 @@ class ShowLibrary:
                 if item['id'] in ids:
                     raise ValueError('Duplicate component ID')
                 ids.add(item['id'])
+        from colour_settings import validate_entry_colours
+        for brick in library['bricks']:
+            for step in brick.get('steps', []):
+                if isinstance(step, dict):
+                    validate_entry_colours(step, step.get('seconds', 86400))
         with self.lock:
             saved = self._read()
             revision = payload.get('revision')
